@@ -6,22 +6,24 @@ OpenLIMS（Open Laboratory Information Management System）是面向实验室的
 
 ## 已实现的模块
 
-| 模块               | 入口                                                               | 用途                                                                                    |
-| ------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| 公开官网           | `/`                                                                | 简介、研究方向、项目、成员、成果、新闻、伙伴、3D 模型轮播、真实积分预览、基金摘要与日程 |
-| 主页内容编辑       | `/admin/homepage`                                                  | 文案、栏目开关、精选与排序、伙伴 Logo、外链、GLB 上传与轮播                             |
-| 公开成员与成果     | `/members/:profileId`、`/competition-results/:competitionId`       | 安全的公开资料、项目和已审核获奖成果                                                    |
-| 账号与权限         | `/login`、`/register`、个人页密码表单                              | 教师、核心学生、成员、游客；JWT、刷新轮换、注销、改密与管理员重置                       |
-| 成员管理与个人主页 | `/admin/members`、`/profile`、`/profile/edit`、`/complete-profile` | 角色、状态、档案、标签、头像、富文本、展示顺序、积分热力图与个人日程                    |
-| 招新与面试         | `/application`、`/admin/recruitment`                               | 报名、初筛、场次预约、叫号、评价、技能测试、共享新手任务与直接转正                      |
-| 项目团队           | `/projects`、`/projects/new`、`/projects/:projectId`               | 负责人、导师、团队成员、项目管理员、主图、进度和公开展示                                |
-| 竞赛、成果与新闻   | `/competitions`、`/admin/achievements`                             | 团队参赛登记、私有报名截图、完赛结果、证书/图集审核与外部新闻引用                       |
-| 讨论               | `/discussions`                                                     | 公开阅读、成员发帖/回复/点赞、公告、置顶及内容管理                                      |
-| 通知               | `/inbox`、通知中心                                                 | 业务系统消息、已读状态与按账号配置吉祥物；没有成员私信                                  |
-| 普通与新手任务     | `/tasks`、`/admin/tasks`、`/admin/tasks/onboarding`                | 分配、子任务、提交、审核、普通任务按人补发、新手延期与转正                              |
-| 悬赏与奖金         | `/bounties`、`/admin/bounties`                                     | 自主接取、名额、先完成先得奖金、顺延与线下发放/本人领取台账                             |
-| 积分               | `/points`、`/admin/points`、个人页                                 | 库内项目/获奖竞赛关联发放、限额、账本、冲正、榜单与到期任务结算                         |
-| 实验室基金         | `/fund`、首页摘要                                                  | 单个人民币账户的期初、收支、余额、撤销和审计记录                                        |
+| 模块               | 入口                                                               | 用途                                                                                              |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 公开官网           | `/`                                                                | 简介、研究方向、项目、成员、成果、新闻、伙伴、3D 模型轮播、真实积分预览、基金摘要与日程           |
+| 主页内容编辑       | `/admin/homepage`                                                  | 文案、栏目开关、精选与排序、伙伴 Logo、外链、GLB 上传与轮播                                       |
+| 公开成员与成果     | `/members/:profileId`、`/competition-results/:competitionId`       | 安全的公开资料、项目和已审核获奖成果                                                              |
+| 账号与权限         | `/login`、`/register`、个人页密码表单                              | 教师、核心学生、成员、游客；JWT、刷新轮换、注销、改密与管理员重置                                 |
+| 成员管理与个人主页 | `/admin/members`、`/profile`、`/profile/edit`、`/complete-profile` | 角色、状态、档案、标签、头像、富文本、展示顺序、积分热力图与个人日程                              |
+| 招新与面试         | `/application`、`/admin/recruitment`                               | 报名、初筛、场次预约、叫号、评价、技能测试、共享新手任务与直接转正                                |
+| 项目团队           | `/projects`、`/projects/new`、`/projects/:projectId`               | 负责人、导师、团队成员、项目管理员、主图、进度和公开展示                                          |
+| 竞赛、成果与新闻   | `/competitions`、`/admin/achievements`                             | 团队参赛登记、私有报名截图、完赛结果、证书/图集审核与外部新闻引用                                 |
+| 讨论               | `/discussions`                                                     | 公开阅读、成员发帖/回复/点赞、公告、置顶及内容管理                                                |
+| 通知               | `/inbox`、通知中心                                                 | 业务系统消息、已读状态与按账号配置吉祥物；没有成员私信                                            |
+| 普通与新手任务     | `/tasks`、`/admin/tasks`、`/admin/tasks/onboarding`                | 分配、子任务、提交、审核、普通任务按人补发、新手延期与转正                                        |
+| 悬赏与奖金         | `/bounties`、`/admin/bounties`                                     | 自主接取、名额、先完成先得奖金、顺延与线下发放/本人领取台账                                       |
+| 积分               | `/points`、`/admin/points`、个人页                                 | 库内项目/获奖竞赛关联发放、限额、账本、冲正、榜单与到期任务结算                                   |
+| 实验室基金         | `/fund`、首页摘要                                                  | 单个人民币账户的期初、收支、余额、撤销和审计记录                                                  |
+| 设备与耗材管理     | `/equipment`                                                       | 设备台账、借用申请与审批、维修工单、耗材库存出入库、低库存预警、统计报表与 CSV 导出               |
+| AI 智能体平台      | `/admin/ai`、业务页嵌入式 AI 助手                                  | DeepSeek/通义千问配置、12 份知识库 RAG（单文档启停/上传解析）、3 份 Skill SOP、真实写库工具与监控 |
 
 逐个模块的角色、操作流程和限制见[使用指南](docs/user-guide.md)。测验、写题、项目即时聊天和竞赛批量导入没有实现；相关权限与历史字段保留，不把预留项作为可用功能。
 
@@ -36,7 +38,8 @@ OpenLIMS（Open Laboratory Information Management System）是面向实验室的
 config/               # 共享品牌与可配置外观
 src/                  # 真实页面、组件、路由和 API 客户端
 public/               # Logo、分享图、内置模型及第三方许可
-backend/src/          # 业务实现、配置、V1—V22 等历史迁移与测试
+backend/src/          # 业务实现、配置、V1—V25 迁移（含设备与 AI）、kb-seed 知识库与测试
+skills/               # 领域 SOP 技能文档（启动自动同步至 AI 技能库）
 backend/docs/         # API 边界、访问控制
 scripts/              # 业务冒烟、受控临时 MySQL
 deploy/              # Caddy、环境示例、部署/备份/引导脚本
@@ -65,6 +68,9 @@ java -version
 
 ```bash
 cd backend
+# 可选：注入 DeepSeek / 通义千问 API Key（也可启动后在「后台管理 -> AI 智能体 -> 模型配置」填写）
+export DEEPSEEK_API_KEY="你的DeepSeek密钥"
+export DASHSCOPE_API_KEY="你的通义千问密钥"
 ./mvnw spring-boot:run
 ```
 
@@ -72,6 +78,12 @@ Windows 使用 `mvnw.cmd spring-boot:run`。终端二在仓库根目录执行：
 
 ```bash
 npm run dev -- --host 127.0.0.1
+```
+
+如需在本地用 Docker 同时启动 MySQL + pgvector 向量库：
+
+```bash
+docker compose --profile ai-pgvector up -d
 ```
 
 访问终端显示的地址（通常 `http://localhost:5173`）；健康检查 `http://localhost:8080/actuator/health`。`npm run dev` 启动时会打印当前提交号，可据此确认运行的是最新代码；前端固定使用 5173 端口，被占用时会提示并停止、不会自动换端口，请先关闭旧的前端进程再启动。VS Code 的一键启动任务目前按 macOS 的 JDK 选择方式配置，其他系统直接用上述两个终端。
@@ -103,15 +115,21 @@ npm run dev -- --host 127.0.0.1
 
 CI 构建通过仓库变量 `OPENLIMS_UI_PRESET` 选择外观，默认 `general`；本地 Docker 构建可传 `--build-arg VITE_UI_PRESET=engineering`。这是构建时配置，生产环境文件修改不能改变已有镜像。
 
-## 检查与生产部署
+## 检查、测试与生产部署
 
 ```bash
+# 前端：ESLint、全仓 Prettier 格式检查与 Vite 生产构建
 npm run check
+
+# 后端：定向运行设备与 AI 智能体核心测试（约 30 秒）
 cd backend
+./mvnw test -Dtest=EquipmentApiTests,AiPlatformApiTests,LogicFixesRegressionTests
+
+# 后端：全量 150 项自动化测试与 JAR 打包
 ./mvnw package
 ```
 
-`npm run check` 包含 lint、全仓格式检查和生产构建；`package` 包含测试与 JAR 打包。业务冒烟脚本会创建数据，只能用于隔离环境，先审查鉴权和可重复执行条件。
+`npm run check` 包含 lint、全仓格式检查和生产构建；`package` 包含测试与 JAR 打包。AI 模型配置（DeepSeek / 通义千问）、设备全流程手工测试及答辩 3 项现场抽验步骤见[课程设计运行与答辩指南](docs/course-design-guide.md)。业务冒烟脚本会创建数据，只能用于隔离环境，先审查鉴权和可重复执行条件。
 
 [正式部署手册](docs/production-deployment.md) 包含环境要求、Fork 发布、初始管理员、Ubuntu 引导/手动部署、升级、备份恢复及排错。生产不使用 H2/演示密码，也不使用 `npm run preview`。
 
