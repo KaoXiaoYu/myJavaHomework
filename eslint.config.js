@@ -5,12 +5,23 @@ import globals from 'globals'
 
 export default [
   {
-    ignores: ['.codex-run/**', '.openai/**', 'backend/**', 'dist/**', 'node_modules/**', 'promo/**', 'public/**'],
+    ignores: [
+      '.codex-run/**',
+      '.openai/**',
+      '.ruoyi-probe/**',
+      '.upstream/**',
+      'backend/**',
+      'dist/**',
+      'node_modules/**',
+      'promo/**',
+      'public/**',
+      'ruoyi-ui/**',
+    ],
   },
   js.configs.recommended,
   ...vue.configs['flat/recommended'],
   {
-    files: ['**/*.{js,vue}'],
+    files: ['**/*.{js,mjs,vue}'],
     languageOptions: {
       ecmaVersion: 'latest',
       globals: {

@@ -7,4 +7,12 @@ node_modules/
 public/
 promo/
 package-lock.json
-
+.ruoyi-probe/
+.upstream/
+ruoyi-ui/
+ruoyi-*/
+data/
+target/
+docs/ruoyi-migration/
+login-*.json
+pelican.html

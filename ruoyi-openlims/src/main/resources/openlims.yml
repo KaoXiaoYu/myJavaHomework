@@ -1,0 +1,55 @@
+# OpenLIMS 业务配置（由 ruoyi-admin 的 application.yml 通过 spring.config.import 引入）
+spring:
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 80MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    redis:
+      enabled: false
+
+openlims:
+  storage:
+    sponsors-directory: ${OPENLIMS_SPONSORS_DIRECTORY:./data/sponsors}
+    homepage-models-directory: ${OPENLIMS_HOMEPAGE_MODELS_DIRECTORY:./data/homepage-models}
+    achievements-directory: ${OPENLIMS_ACHIEVEMENTS_DIRECTORY:./data/achievements}
+    projects-directory: ${OPENLIMS_PROJECTS_DIRECTORY:./data/projects}
+    members-directory: ${OPENLIMS_MEMBERS_DIRECTORY:./data/members}
+    recruitment-directory: ${OPENLIMS_RECRUITMENT_DIRECTORY:./data/recruitment}
+  cors:
+    allowed-origins: ${OPENLIMS_CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+  security:
+    jwt:
+      issuer: openlims-api
+      secret: ${OPENLIMS_JWT_SECRET:local-development-only-change-this-openlims-secret-2026}
+      ttl: PT15M
+    refresh-token:
+      session-ttl: PT12H
+      remembered-ttl: P30D
+      secure-cookie: ${OPENLIMS_SECURE_COOKIE:false}
+    bootstrap:
+      enabled: ${OPENLIMS_BOOTSTRAP_ENABLED:true}
+      teacher-password: ${OPENLIMS_BOOTSTRAP_TEACHER_PASSWORD:OpenLIMS-Teacher-2026!}
+      core-password: ${OPENLIMS_BOOTSTRAP_CORE_PASSWORD:OpenLIMS-Core-2026!}
+      member-password: ${OPENLIMS_BOOTSTRAP_MEMBER_PASSWORD:OpenLIMS-Member-2026!}
+      demo-content: ${OPENLIMS_DEMO_CONTENT:auto}
+    initial-admin:
+      enabled: ${OPENLIMS_INITIAL_ADMIN_ENABLED:false}
+      username: ${OPENLIMS_INITIAL_ADMIN_USERNAME:admin}
+      password: ${OPENLIMS_INITIAL_ADMIN_PASSWORD:}
+      display-name: ${OPENLIMS_INITIAL_ADMIN_DISPLAY_NAME:系统管理员}
+      member-code: ${OPENLIMS_INITIAL_ADMIN_MEMBER_CODE:T-001}
+  task:
+    settlement:
+      enabled: ${OPENLIMS_TASK_SETTLEMENT_ENABLED:true}
+      cron: ${OPENLIMS_TASK_SETTLEMENT_CRON:0 5 * * * *}

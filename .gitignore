@@ -30,12 +30,24 @@ yarn-error.log*
 .env*
 !.env.example
 !deploy/.env.production.example
+# 私有配置（数据库密码、API Key 等），示例模板保留在仓库中
+config/openlims-private.yml
+config/openlims-private-*.yml
+!config/openlims-private.example.yml
 
 # Java / Maven
 backend/target/
 backend/data/
+target/
+**/target/
+data/
 *.iml
 .idea/
+
+# migration scratch / reference checkouts / local logs
+.ruoyi-probe/
+.upstream/
+*.log
 
 # deployment and generated files
 .vercel

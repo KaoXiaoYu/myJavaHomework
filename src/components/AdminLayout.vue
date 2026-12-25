@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Server,
   ShieldCheck,
   UserRound,
   UsersRound,
@@ -61,6 +62,10 @@ const roleLabels = {
 
 const page = reactive({ title: '' })
 provide('adminLayout', page)
+
+// 旧门户业务后台与若依系统管理后台并存：开发时若依管理端独立跑在 5174，
+// 生产构建后由反向代理挂载到同源的 /ruoyi/。
+const ruoyiAdminUrl = import.meta.env.DEV ? 'http://localhost:5174/ruoyi/' : '/ruoyi/'
 
 const currentModule = computed(() =>
   route.path.startsWith('/admin/bounties/')
@@ -153,6 +158,13 @@ async function signOut() {
         <nav class="admin-shell-nav admin-shell-nav--secondary grid" aria-label="成员系统快捷入口">
           <RouterLink v-for="item in shortcuts" :key="item.to" :to="item.to" :title="rail ? item.label : undefined"
             ><component :is="item.icon" :size="18" aria-hidden="true" /><span>{{ item.label }}</span></RouterLink
+          >
+        </nav>
+
+        <div class="admin-shell-nav-label secondary">若依架构</div>
+        <nav class="admin-shell-nav admin-shell-nav--secondary grid" aria-label="若依系统管理入口">
+          <a :href="ruoyiAdminUrl" target="_blank" rel="noopener" :title="rail ? '若依管理后台' : undefined"
+            ><Server :size="18" aria-hidden="true" /><span>若依管理后台</span></a
           >
         </nav>
       </div>

@@ -5,10 +5,11 @@
 
 ## 当前状态
 
-- 前端：Vue 3 + Vite，包含公开展示、公开成员主页、登录注册、游客报名、成员个人主页、成员/招新管理、项目团队空间和竞赛成果管理。
-- 后端：Java 21 + Spring Boot 4.1.1、Spring Security、JWT、JPA；本地使用 H2，生产配置使用 MySQL 8.4 + Flyway。
-- 角色：教师与核心学生均为系统管理员；普通成员维护个人主页；游客只维护本人报名并查看进度。
-- 尚未实现：测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天；积分账本及管理员发放接口已经实现。
+- 前端：旧门户 Vue 3 + Vite（`src/`）保留未迁移模块与旧 `/admin`；若依管理端 `ruoyi-ui/`（Vue 3 + Element Plus）已接入系统管理/监控/工具与“实验室开放平台”三页面（设备与耗材、AI 助手、AI 能力平台）。
+- 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。原 `backend/` 与旧业务模块保留对照。
+- 角色与认证：若依 `sys_user`（`admin` / `teacher` / `core` / `member`，演示密码 `admin123`）登录后，通过 `/api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 业务令牌；业务角色映射为 `TEACHER` / `CORE_STUDENT` / `MEMBER`。旧门户密码体系仍未合并。
+- 尚未实现：其余旧业务模块迁入若依、生产 Caddy/Docker/Redis 部署演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
+- 本轮（2026-12-25 阶段二及真实 DeepSeek Key 接入实测）改动**尚未提交、尚未推送**；`HEAD` 仍为 `296bd31`。详情见 `DEVLOG.md` 末尾 2026-12-25 阶段二与真实 DeepSeek 实测条目、[迁移说明](docs/ruoyi-migration/README.md)。
 
 ## 使用说明补充
 
@@ -1870,3 +1871,83 @@
 - 新增独立 AI 智能体子系统（`cn.openlims.platform.ai`，迁移 `V25__ai_agent_platform.sql`）：预置 DeepSeek（`deepseek-chat`）与通义千问 DashScope（`qwen-plus` / `text-embedding-v3`）配置模板（Key 走环境变量或页面动态配置）；预置 12 份实验室知识库文档（`kb-seed/*.md`），支持 `.md/.txt/.docx/.pdf` 上传即解析入库、单文档启停开关、相似度命中测试与引用溯源；`skills/` 目录自建 3 份领域 SOP 技能并支持 `activate_skill` 按需加载；注册 6 个真实读写业务库的工具与多轮工具调用循环、SSE 流式对话与降级兜底、AI 调用监控看板。
 - 新增前端页面与嵌入式融合：`/equipment`（设备/借用/维修/耗材/报表）与 `/admin/ai`（模型/知识库/技能/监控），在业务页面嵌入绑定 `(businessType, businessId)` 的 `AiCopilotDrawer` 抽屉；更新 `.env.example`、`compose.yaml`（新增可选 `pgvector` 服务）及 `docs/course-design-guide.md`。
 - 验证：新增 `EquipmentApiTests`（2 项）与 `AiPlatformApiTests`（2 项，覆盖 DeepSeek/千问预置、12 份知识库召回与单文档下线立即失效、文档上传解析、技能激活与工具真实写库）；后端完整 Maven 测试 150 项全部通过（0 失败/错误/跳过，Microsoft JDK 21）；前端 `npm run check`（ESLint、Prettier、Vite 构建）与 `git diff --check` 全部通过。未修改 `V1`—`V23` 历史迁移、未启动临时 MySQL 或后台常驻进程。
+
+## 2026-12-25：RuoYi 迁移接口盘点（只读盘点，不改业务代码）
+
+- 产出 `docs/ruoyi-migration/api-inventory.md`（约 140 KB / 889 行）：解析全部 36 个 `*Controller.java`，列出 235 个接口（HTTP 方法、完整路径、Controller 方法名、生效权限、请求/响应模型）并按 15 个业务模块归类（6/26/14/36/41/8/8/19/12/6/2/6/24/26/1）；附 34 个 Service 机制表、6 个启动初始化器、V1–V25 共 29 个脚本/67 张表的迁移说明、前端 `src/services` 调用契约、RuoYi 能力对照、P0–P3 优先级与 A0（19 接口）/A（32 接口）首批竖切片，以及 219 个接口引用 DTO 的字段字典（附录 A）与角色/权限/枚举（附录 B）。
+- 关键发现：权限为 URL 规则 + Service 层 `@PreAuthorize` + 方法内校验三层叠加（60 个接口无方法级注解，其中 15 个仅靠 `/api/v1/admin/**` 角色门）；认证为自研 JWT(15m)+HttpOnly refresh cookie（非 RuoYi token/Redis）；响应为 `{data,meta}`/`{message,fields}` 与真实 HTTP 状态码（401 刷新重试、409 冲突）；MySQL 8 专用语法多且 Flyway 仅 prod 启用；V5/V7_1/V7_1_2/V9/V12/V14/V16/V21 含回填/种子，V11/V12 禁改；基金/任务结算/悬赏顺延依赖 InnoDB 行锁，设备 27 个事务方法、AI 走 POST SSE。
+- 验证：脚本核对 235 行接口记录 = 15 模块计数之和，方法+路径无重复；文档基于 `main` @ `296bd31`；仅新增 `docs/ruoyi-migration/api-inventory.md` 与本日志条目，未改业务代码、未启动服务/数据库。
+- 待办：Lead 审阅并据 §5 选型开工（先定 RuoYi 分支与 Java 21/Boot 基线、认证契约策略）；其他设计文档引用本盘点可另行补充。
+
+## 2026-12-25：若依架构迁移第一批（RuoYi 多模块后端 + 原生管理端接入）
+
+- 后端架构：按[接口盘点](docs/ruoyi-migration/api-inventory.md)把原单体 `backend/` 迁入 RuoYi-Vue 3.9.3 多模块工程（根 `pom.xml`，模块 `ruoyi-admin`、`ruoyi-openlims`、`ruoyi-framework`、`ruoyi-system`、`ruoyi-quartz`、`ruoyi-generator`、`ruoyi-common`，Java 21 / Spring Boot 4.1.2）。原 36 个 Controller、34 个 Service、32 个测试类与 28 个旧业务迁移进入 `ruoyi-openlims/`，235 个既有业务接口仍在 `/api/v1/**`；旧 `backend/` 原样保留用于回滚对照。
+- 安全边界：`OpenLimsSecurityConfig`（`@Order(1)`）继续用原自研 JWT + HttpOnly 刷新 Cookie 守 `/api/v1/**`、`/actuator/**`；若依 `SecurityConfig`（`@Order(2)`）守原生 `/login`、`/getInfo`、`/getRouters`、`/system/**`、`/monitor/**`、`/tool/**`。两套账号（`account` 与 `sys_user`）、令牌互不共享，**没有 SSO**，是阶段一有意保留的边界。
+- 本地数据与兼容：本地 profile 以 H2 文件库 `./data/openlims-ruoyi` + 进程内缓存替代 MySQL/Redis；若依系统表由 Flyway `V1`—`V4` 初始化，OpenLIMS 业务表由 JPA 更新。修复 H2 方言问题：16 个 Mapper XML 共 33 处 `sysdate()` 改 `now()`；新增 `H2CompatibilityConfig`/`H2SqlCompatFunctions` 仅在 H2 启动时注册 `DATE_FORMAT`、`FIND_IN_SET` 别名；缓存监控页适配内存缓存，不再展示 Redis 专属指标。未改 `sql/` 初始化脚本、生成模板与历史业务迁移。
+- 若依管理端：复制官方 RuoYi-Vue3 3.9.3 为 `ruoyi-ui/`，品牌改为 OpenLIMS 管理后台，Vite `base:/ruoyi/`、开发端口 5174、`/dev-api` 代理到 8080；旧门户 `/admin` 侧栏新增“若依管理后台”入口。当前管理端承载系统管理、系统监控、系统工具等原生页面，**招新、任务、项目、积分等业务管理页仍在旧门户 `/admin`**，不是全部业务页面已迁入若依。
+- 文档：新增[迁移说明](docs/ruoyi-migration/README.md)；根 [README.md](README.md) 更新迁移状态、模块结构、本地三终端启动、双账号表、测试命令与生产部署边界；[RuoYi-Vue3 方案](docs/ruoyi-migration/frontend-ruoyi-vue3.md)与[前端接入分析](docs/ruoyi-migration/frontend-integration.md)顶部补实际落地注记。仓库忽略规则补充 `ruoyi-*`、`target/`、`data/`、迁移文档等本地产物/参考目录。
+- 验证：`mvn -pl ruoyi-openlims -am test` 150 项全通过（0 失败/错误/跳过，日志 `test-final-after-h2.log`）；`mvn -pl ruoyi-admin -am package -DskipTests` BUILD SUCCESS；`cd ruoyi-ui && npm run build:prod` 成功；根目录 `npm run check`（ESLint、Prettier、Vite 构建）退出码 0。运行态实测健康检查 200；若依登录、`/getInfo`、用户/角色/参数/字典/任务日志/代码生成列表及 `params[beginTime/endTime]` 日期筛选、`deptId=100/103` 的 `find_in_set` 查询均 200；临时通知新增/删除成功并产生操作日志；登录日志有记录。16 个 `/ruoyi/**` 页面巡检无接口/脚本报错，截图与报告在 `.codex-run/ui-review/`；旧门户首页、登录、教师个人页、`/admin` 与若依入口链接回归正常。
+- 边界与待办：生产 Caddy/Docker 的 `/ruoyi/`、`/prod-api/` 路由，MySQL 8 + Redis 配置以及 `V1`—`V25` 业务迁移的实机演练尚未接入/验证；本地 H2 只是演示级兼容。下一步再做生产链路、账号统一及业务页面逐模块迁入若依。本轮**未提交、未推送 git**。
+- 收尾：已关停后端 PID 31312、旧门户 Vite 31756、管理端 Vite 37236、headless Edge 20760（8080/5173/5174/9222 已释放）；已删除临时 `login-*.json`；未启动临时 MySQL，无遗留后台进程。
+
+## 2026-12-25：若依架构迁移第一批提交并推送 GitHub
+
+- 按用户要求提交并推送 `main` 到 `origin`（`https://github.com/KaoXiaoYu/myJavaHomework.git`）：若依多模块后端、`ruoyi-ui/` 管理端、迁移文档、初始化 SQL、根目录脚本与配置调整；私有配置 `config/openlims-private.yml`、`data/`、`target/` 等保持忽略而未纳入。
+- 同步把 README 与若依迁移文档中“尚未提交或推送 git”的状态改为“已提交并推送 GitHub（origin/main）”。
+- 验证：沿用上一轮 `mvn -pl ruoyi-openlims -am test`（150 项通过）、`mvn -pl ruoyi-admin -am package -DskipTests`、`ruoyi-ui npm run build:prod`、根目录 `npm run check` 的结果；本轮仅提交推送，未重跑测试。
+
+## 2026-12-25：若依架构迁移第二批（MySQL 8 实机 + 统一登录 + 业务页面迁入 + AI 验证）
+
+- **先纠正 Git 事实**：本轮开始前实际 `HEAD` 仍为 `296bd31`，并无此前日志 L1892–L1896 声称的“第一批提交并推送”；阶段一的大量迁移文件位于暂存区，本轮改动在工作区。**本轮全程未 commit、未 push**，遵守“先一步步改，不急着更新完就提交到 GitHub”；提交前需人工审阅 `git status`/`git diff`，不要把无关的 `pelican.html` 一并提交，也不要再写“已推送”。
+- **MySQL 8 课程演示链路**：新增 `application-mysql.yml`、私有配置模板 `config/openlims-private.example.yml`（真实配置 `config/openlims-private.yml` 已忽略）；`application.yml` 默认 profile 改为 `mysql`，不依赖 Redis。建立独立课程库 `openlims_course`（MySQL 8.0.45，不碰其他库），导入 `sql/ry_20261117.sql`、`sql/quartz.sql` 与 `sql/upgrade/20261225_openlims_unified_login.sql`、`20261225_openlims_ruoyi_menus.sql`；Flyway 以 baseline 0 自动执行 `db/migration` 的 `V1`–`V25`（含 `7.1`、`7.1.1`、`7.1.2`，共 28 个脚本），`flyway_schema_history` 29 行全部成功、99 张表进入；JPA `ddl-auto: none`。H2 `local` profile 与兼容适配保留作备选。未改已应用历史迁移脚本。
+- **统一登录与角色映射**：`OpenLimsSecurityConfig` 放行 `/api/v1/auth/**`；`AuthController` 新增 `POST /api/v1/auth/ruoyi-exchange`；`AuthService` 校验若依当前 JWT 用户后查找/创建同名 `account`（UUID 主键）并签发 OpenLIMS 令牌；映射 `admin`/`teacher`→`TEACHER`、`core`→`CORE_STUDENT`、`member`→`MEMBER`，未映射角色（如 `common`）返回 403。`sql/upgrade/20261225_openlims_unified_login.sql` 幂等建 `sys_role` 100/101/102 与 `sys_user` 100/101/102（teacher/core/member，密码 `admin123`）。旧 `/api/v1/auth/login` 保留旧密码体系。浏览器端 `ruoyi-ui/src/api/openlims/request.js` 用 `sessionStorage['openlims:auth']` 自动换票；换票后访问管理员接口，`member` 实测 403。
+- **若依菜单与业务页面迁入**：`sql/upgrade/20261225_openlims_ruoyi_menus.sql` 写入菜单 2000 父菜单、2001 设备与耗材、2002 AI 助手、2003 AI 能力平台；`admin` 自动全有，teacher/core 有 2000–2003，member 只有 2000–2002。`ruoyi-ui/src/views/openlims/` 新增设备与耗材（5 页签 + CSV + 内嵌 AI 运维助手）、AI 助手（通用 SSE 会话）、AI 能力平台（模型/知识库/技能/监控 4 页签）、`components/AiCopilotPanel.vue`、`utils/dict.js`；API 封装 `src/api/openlims/{request,equipment,ai}.js`。旧门户业务页面与旧管理页保留作对照，未被删改。
+- **AI 后端补齐**：新增 `AiModelCredentials`（私有配置/环境变量优先，数据库回退，支持 `AI_MODEL_API_KEY` 等），`OpenAiCompatibleClient` 与相关服务接上按模型解析的 Key/Base URL；`AiToolExecutor` 将工具执行绑定到当前登录账号的 SecurityContext（不再依赖空认证兜底），工具写库审计记录真实操作人。新增 `AiPlatformApiTests`（覆盖 AI 平台接口、RAG/技能/工具真实写库、角色隔离）；修复若依管理端 `index.vue` 缓存监控在内存缓存模式下的渲染适配（阶段一遗留，E2E 时发现）。
+- **自动化与实机验证**：
+  - `mvn -pl ruoyi-openlims -am test`：**151 项，0 失败/0 错误/0 跳过**，`BUILD SUCCESS`（`test-full2.log`）；期间修复了 `SecurityContextHolder` 测试隔离、`ObjectProvider` 注入（测试上下文）及 `AiToolExecutor` 审计/身份绑定问题。
+  - `mvn -pl ruoyi-admin -am package -DskipTests` 成功；以 MySQL profile 重启后端后 `/actuator/health` 200、若依登录、`/getInfo`/`/getRouters`、系统监控/日志/代码生成、设备/AI 接口正常。
+  - `ruoyi-ui npm run build:prod` 退出码 0（`ui-build-final.log`）；旧门户 `npm run check` 在本轮改动前退出码 0（本轮未改旧门户业务页）。
+  - 浏览器 E2E（真实 MySQL 后端、Edge 9222）：`.codex-run/ruoyi-openlims-e2e.mjs` 最终 **46/46 通过**；覆盖管理员三菜单与页面、设备 5 页签、新增设备、AI 平台 4 页签、AI 助手无 Key 降级、1440/1024/768/375 无横向溢出、成员菜单隐藏/接口 403/数据隔离。修复了侧栏折叠导致菜单不可见、Element Plus 下拉选择点击、换票脚本读取 `sessionStorage['openlims:auth']`、E2E 代理与扩展 404 噪声等问题。报告与截图在 `.codex-run/ui-review/ruoyi-openlims-e2e.{json,log}`、`ruoyi-openlims-e2e-*.png`。
+  - AI 全链路（本地 OpenAI 兼容 Mock `127.0.0.1:19090`）：`.codex-run/ruoyi-openlims-ai-e2e.mjs` **16/16 通过**；管理员若依登录→换票→创建临时模型→SSE 多轮工具调用 `query_equipment_status`→`activate_skill`→`create_maintenance_ticket`→真实工单落库（`PENDING_REVIEW`，操作者为当前用户）→消息/工具轨迹/Token 持久化→监控计数→无 Key 向量模型不阻断 RAG（降级召回 2 条）。事件日志 `.codex-run/ai-e2e-sse.log`、报告 `.codex-run/ui-review/ruoyi-openlims-ai-e2e.{json,log}`。18 个 Mock 工具 schema 已核对。
+  - 清理与基线复核：删除 E2E 创建的 3 台 `EQ-E2E-*` 设备、临时模型、AI 测试会话及消息/工具/知识库命中记录、AI 工单与相关审计；`sys_config.captchaEnabled` 恢复 `true`；清理后设备 8 台、工单 1 张、模型 3 个、审计 0、AI 会话/消息 0。
+  - 截图目检说明：`read_image`/视觉引擎在当前环境不可用，页面验收以 DOM、布局溢出、交互与接口断言为主，未将自动截图当作人工视觉签字。
+- **文档**：`README.md` 重写为 MySQL 8/若依阶段二启动与账号；新增并整篇更新 `docs/ruoyi-migration/README.md`（当前形态、账号映射、MySQL/Flyway、业务页面、验证表、限制与未提交状态）；重写 `docs/course-design-guide.md`（若依+MySQL 8 启动、演示账号、核心功能、3 项答辩抽验、验证证据与边界）。
+- **已知边界/待办**：①其余旧业务模块与旧 `/admin` 页面仍属旧门户，不是全站迁移完成；②生产 Caddy/Docker/独立 Redis/HTTPS/备份与外部 AI Key 真实调用未演练，不声称生产上线；③实际技术栈为 Java 21/Boot 4.1.2/MyBatis 4.1.0+JPA/Vue 3+Element Plus/MySQL 8+`embedding_json`，不是课程参考的 Boot3/JDK17/Vue2/ElementUI/pgvector，需如实说明；④旧门户密码体系独立于若依；⑤未 commit/push；⑥本轮仅本地课程演示库 `openlims_course`，未动其他数据库。
+- **收尾与验证码缓存修复**：最后复核 `GET /captchaImage` 时发现数据库 `sys.account.captchaEnabled` 虽已是 `true`，但旧后端进程（PID 9988）的配置缓存仍返回 `captchaEnabled=false`；重启后端（MySQL profile，新 PID 13972）重新加载后 `/actuator/health` 200、`/captchaImage` 返回 `captchaEnabled=true`、32 位 uuid 与 3888 字节图片，并在迁移说明/课程指南中补充“改 SQL 后需刷新缓存或重启”的提醒。最终只读复核库基线：设备 8（`EQ-*` 无 `EQ-E2E` 残留）、借用申请 2、工单 1、模型 3、AI 会话/消息/工具/知识库命中均 0、知识库 12 篇、技能 3 份；未再写入测试数据。随后已停止新后端 PID 13972、管理端 Vite PID 16276 及子进程、headless Edge PID 10664 及子进程；复核 8080/5174/5173/9222/19090 全部释放，旧门户 Vite 5173 本轮未常驻，MySQL 服务保持运行；全部后台任务均为 completed/killed，无遗留。
+
+## 2026-12-25：独立鹈鹕骑行动画
+
+- 新增根目录 `pelican.html`，内联 SVG 和 JavaScript 实现骑行、围巾飘动与海岸分层滚动，可离线打开，未接入平台。
+- 验证：按用户要求未运行测试或浏览器验收。待办：无。
+
+## 2026-12-25：真实 DeepSeek API Key 接入与外部模型实测
+
+- 用户当日下午提供真实 DeepSeek Key 并要求“插入测试一下”。Key 仅写入被 `.gitignore` 忽略的 `config/openlims-private.yml`（`openlims.ai.deepseek.api-key`，`git check-ignore` 命中 `.gitignore:34`），未写入任何跟踪文件或日志；本轮未改应用代码、库内模型配置或依赖。
+- 官方端点预检：`GET https://api.deepseek.com/v1/models` 200，可用 `deepseek-flash` 与 `deepseek-v4-pro`；旧模板的 `deepseek-chat` 已不在列表。`POST /chat/completions` 200，返回 OK。库内默认 DeepSeek 行已是可用的 `deepseek-flash`（`https://api.deepseek.com`），无需改库；管理员与教师入口均能登录并看到 `apiKeyConfigured=true`。管理端 `POST /api/v1/admin/ai/models/{id}/test` 复测 **455ms** 返回“连通成功，模型回复：OK”；DashScope 两行（`qwen-plus` / `text-embedding-v3`）仍为未配置 Key、禁用状态。
+- 新建本地验收脚本 `.codex-run/real-ai-smoke.mjs`（忽略目录），读取私有配置，经若依管理端换票后调用真实服务，不打印 Key/令牌；输出 `.codex-run/real-ai-smoke-report.json`、`.codex-run/real-ai-smoke.log` 与三份 `.codex-run/real-ai-smoke-*.sse.log`。**最终 16/16 通过**：
+  - 模型连通：`ok=true`，455ms，回复 `OK`；默认模型 `deepseek-flash`。
+  - 普通 SSE 对话（session `c1b303a5-de7d-498a-b971-8cd48f879ce9`）：HTTP 200，回答 114 字；消息持久化 Token **4263/93**，耗时 866ms；无工具/知识库调用。
+  - 同会话真实工具调用：模型发起 `query_equipment_status` 并成功返回（设备 8＝可用 6＋借出 1＋维修 1＋报废 0），回答与库内现状一致；持久化 Token **10319/224**，耗时 1386ms。
+  - 新会话知识库问答（session `fafd1e3d-201f-4f13-8f84-808badbdf5eb`）：无 DashScope 向量 Key，走词项降级召回 **2 条**《锂聚合物电池（LiPo）充放电与防爆存储规范》（分数 0.26/0.16），回答引用 1C、4.20V/芯、3.80–3.85V/芯；持久化 Token **4558/527**，耗时 2182ms。
+  - 监控汇总：3 次调用全部成功（100%），19,140 prompt / 844 completion Token，工具调用 1 次，知识库命中 2 次，平均耗时 1,478ms。
+- 首轮 12/13：测试脚本误以为 SSE `done` 事件含 Token（实际只含 `sessionId/messageId/modelName/latencyMs`，Token 在消息记录与监控中）；查消息接口和监控核对无误后只修脚本断言，未改应用。脚本还遇到 `ai_chat_sessions/messages/tool_invocations/kb_invocations` 的 UUID 列为 `binary(16)`，必须 `UUID_TO_BIN` 才能清理（直接按字符串删不掉）；修正后真实测试重跑 16/16。
+- 测试数据清理：两轮共 4 个真实测试会话的会话/消息/工具调用/知识库命中均已清理；最终复核 AI 全部为 0，模型 3、知识库 12、技能 3；真实测试只使用只读工具，设备 8、借用 2、工单 1、操作审计 0 均不变。**无真实模型写库建单记录**：写库建单/技能激活仍以 Mock 全链路 16/16 为证据。
+- 文档同步：更新根 `README.md`（私有配置真实 Key、真实实测范围）、`docs/course-design-guide.md`（环境准备、答辩抽验边界、第 7 节新增真实 DeepSeek 16/16 行与复验清理说明、第 8 节真实调用范围）、`docs/ruoyi-migration/README.md`（验证表、真实测试清理、已知限制、未跟踪文件校正）与本日志。未提交、未推送，`HEAD` 仍为 `296bd31`。
+- 收尾：已停止用于实测的后端（PID 39876 / job `pwsh-01904bd49bff4ca0`）；复核 8080、5174、5173、9222、19090 全部释放，MySQL 3306 保持运行（PID 7904），未启动 Vite/headless Edge。文档 Prettier 与 `git diff --check` 通过；对跟踪/未跟踪文件及 `.codex-run/` 做 Key 明文扫描均 0 命中；本轮无应用代码改动，未重跑 Maven/前端构建。
+
+## 2026-12-25 傍晚：课程验收整改、Markdown、补充证据与前端丰富化
+
+- 用户按课程设计文档人工验收后提出（m04051）：修复耗材新增编码提示与校验不一致、AI 助手 Markdown 原样显示；补角色菜单/按钮/数据权限与跨角色流转、数据库写入/操作日志/状态机/事务一致性、知识库真实来源与下线前后差异、从零启动/真实模型可重复证据，补跑回归并辨识测试数据；同时丰富前端交互与内容。仍**不提交、不推送**，`HEAD` 保持 `296bd31`。
+- **耗材编码**：`EquipmentModels.ConsumableRequest.itemCode` 去掉 `@NotBlank`；`EquipmentService.createConsumable` 留空/全空格时调用 `generateConsumableCode()` 生成 `CON-yyyyMMdd-XXXXXX`，手填仍去空格转大写并检查重复/唯一约束；前端占位与错误提示统一。新增 `ConsumableCodeApiTests` 3 项（留空自动生成、手填重复、大小写与唯一性）。
+- **AI Markdown**：`ruoyi-ui/package.json` 引入 `marked` 与 `DOMPurify`；新增 `ruoyi-ui/src/views/openlims/utils/markdown.js`，`AiCopilotPanel.vue` 的流式与历史回答统一经 `v-html` 渲染标题、强调、列表、代码、引用和表格，流式未闭合语法先稳定再渲染，补充 `.ol-markdown` 样式；`OpenLimsAiProperties.maxTokens` 默认 2048→4096 并同步说明（真实长回答默认上限）。真实 DeepSeek 长回答浏览器验收 **15/15**（3718 字、二级标题 7、加粗 31、表格 14 行；流式与完成后、刷新历史、1440/390 无页面级横向溢出）。
+- **数据可见性 F2（RBAC 验收附带发现，已修）**：`EquipmentController.detail` 改传认证主体；`EquipmentService.getEquipmentDetail`/`toEquipmentDetail` 按当前查看者过滤 `recentBorrows`/`recentTickets`，成员只见自己的记录，管理员仍见全部；内部/AI 路径保持全量。新增 `EquipmentApiTests.memberDetailOnlyShowsOwnRecentBorrowsAndTickets`；首次全量失败系测试顺序（先报修转维修中再发第二笔借用返回 409），改为先发两笔借用再报修后通过。
+- **前端美化/交互**：重做 `ruoyi-ui/src/views/openlims/ai/assistant/index.vue`、`ai/platform/index.vue`、`equipment/index.vue` 与 `components/AiCopilotPanel.vue`；UI 验收交互 **31/31**、移动端 **27/27**、明暗对比度 0 不达标、无横向溢出，截图/日志在 `.codex-run/ui-review/ui-polish/`（交互与移动日志为 `interact.log`/`mobile.log`，均 `ERRORS []`）。
+- **补充验收证据**（索引 `.codex-run/acceptance/INDEX.md`）：
+  - RBAC：60/60。admin/teacher/core/member 菜单、按钮、接口 403/401、成员 `all=true` 强制本人、会话 owner 隔离、借用（member 提交→teacher 审批→core 领用→teacher 归还）与报修（member 提交→core 处理→teacher 解决→admin 关闭）跨角色流转及 6 次成员越权 403。报告 `.codex-run/acceptance/rbac/REPORT.md`。
+  - DB/日志/状态机/事务：115 项断言 PASS；新增 `EquipmentTransactionRollbackTests` 16/16（审计/流水/通知写入失败时事务真实回滚）；设备域审计在 `equipment_operation_logs`（当前 205 条），旧业务未接 `@Log` 故 `sys_oper_log=0`；**真实 MySQL 并发发现未修复缺陷**：可重复 CHECKOUT/RETURN/START/RESOLVE/CLOSE、RESOLVE 双扣耗材、借用中报修后归还状态错位；详见 `.codex-run/acceptance/db/REPORT.md` 与课程指南第 8 节，不声称已并发安全。
+  - 知识库：12/12 篇共补 24 条可核验公开来源（21 份资料，访问日期 2026-12-25），段数 32→51；启用→下线→恢复直接检索命中 4→0→4、回答含/不含“超期 3 日”有差异；SOP 仍会答出 7/14 天已作为混淆项披露；`.codex-run/acceptance/kb/sources-verification.md`。
+  - 从零启动：连续两遍 45/45（`run-20261225-165309`、`run-20261225-165458`），独立库 `openlims_from_zero_acceptance`/18080、Flyway 29 行、API 创建 `TEST-ZERO-*` 并查库、停进程删库无残留；`scripts/ruoyi-openlims-acceptance/from-zero.ps1` 与 `.README.md` 入库候选；早期 4 个失败目录均为脚本问题并保留审计，`.codex-run/acceptance/from-zero/INDEX.md`。
+  - 真实 DeepSeek：`scripts/ruoyi-openlims-acceptance/real-ai-smoke.mjs` 16/16（模型连通、普通 SSE、只读 `query_equipment_status` 工具、知识库词项降级召回 2 条、监控 calls=5/prompt 41154/completion 2037/tools=4/kb=6）；真实 Key 只在忽略的 `config/openlims-private.yml`，未进入跟踪文件/证据（精确扫描 0 命中）；`.codex-run/real-ai-smoke-report.json`。
+- **回归与构建**：`mvn -pl ruoyi-openlims -am test` 最终 **171 项，0 失败/0 错误/0 跳过**（`test-final4.log`）；`ruoyi-ui npm run build:prod` 退出码 0（`ui-build-final2.log`）；根 `npm run check` 退出码 0（`root-check-final.log`，`.mjs` 纳入 ESLint；`pelican.html` 加入 `.prettierignore` 保持不变）；`mvn -pl ruoyi-admin -am package -DskipTests` 退出码 0（`package-final.log`）。最终 jar 重启后 `/actuator/health` 200、`/captchaImage` 返回 `captchaEnabled=true`/32 位 uuid/3588 字节图片，库内 `sys_config` 验证码为 `true`。
+- **数据库与测试数据**：验收后只读快照 `ai_kb_documents=12`、`ai_kb_segments=51`、`ai_model_configs=3`、`lab_equipments=36`、`ai_chat_sessions=13`、`equipment_operation_logs=205`、`sys_oper_log=0`、`captchaEnabled=true`。用户人工验收的 `TEST-SKY-20261225-01`、`TEST-SKY-CONS-20261225` 及借用/维修记录原样保留；新增 `TEST-ACC-*`、`TEST-KB-*`、`CON-20261225-*`、`TEST-ACC-RBAC-*` 等均为验收脚本经真实 API 写入的测试数据，各报告/本日志按此辨识；未在未备份的唯一 `openlims_course` 库上批量清理（从零临时库由脚本自行删除）。
+- **收尾**：更新 `README.md`（最终 171 项、Markdown 为 `marked`+`DOMPurify`、证据索引）、`docs/course-design-guide.md`（修复/证据/未修并发与 403 边界）、`docs/ruoyi-migration/README.md`（5.1 节、最终日志与待办）和 `.codex-run/acceptance/INDEX.md`；未 `git add/commit/push`。最终停止后端（PID 37296）、Vite（39688）与 headless Edge（1456 及子进程），复核 8080/5173/5174/9222/18080/19090 空闲，MySQL 3306 保持运行；全部后台任务 completed/killed。待办：真实 MySQL 并发状态机加固与统一 403 响应（下轮另行处理）、提交前人工审阅工作区。
