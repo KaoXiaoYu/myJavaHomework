@@ -23,10 +23,10 @@
 生产部署至少应做到：
 
 - 关闭本地演示数据初始化；
-- 使用独立、随机且不少于 32 字节的 JWT 密钥；
+- 使用独立、随机且不少于 32 字节的 JWT 密钥，并覆盖若依 `token.secret` 与 OpenLIMS `jwt.secret` 的本地演示默认值；
 - 仅开放 80/443，不向公网暴露 MySQL 和 Spring Boot 端口；
 - 使用 HTTPS、最小权限的仓库/镜像凭据和仓库外持久化目录；
 - 定期备份数据库和上传文件，并实际验证恢复流程；
 - 及时更新依赖、基础镜像和操作系统安全补丁。
 
-完整生产基线见 [`docs/production-deployment.md`](docs/production-deployment.md)。
+当前仓库不再附带旧 `backend/` 的生产部署手册与 Docker/Caddy 文件；课程演示配置和安全边界见 [`README.md`](README.md) 与 [`docs/ruoyi-migration/README.md`](docs/ruoyi-migration/README.md)。生产上线前仍需补齐独立部署、HTTPS、反代、备份恢复与密钥托管演练。

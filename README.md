@@ -1,87 +1,63 @@
-# OpenLIMS
+# OpenLIMS · 若依架构课程设计
 
-OpenLIMS（Open Laboratory Information Management System）是面向实验室的公开展示、成员成长和科研协作管理平台。它把官网、个人主页、招新、项目、竞赛、讨论、通知、任务、悬赏、积分和基金放在同一套账号与权限体系中。本项目沿用已有业务实现，适合高校、科研团队和学生创新实验室。
+OpenLIMS 是面向实验室的设备、耗材与 AI 运维平台。本仓库把原有 OpenLIMS 业务迁入 **RuoYi-Vue 3.9.3 多模块若依架构**：若依负责统一登录、权限、系统管理与监控，`ruoyi-openlims` 承载设备/耗材、借用/维修、AI 助手、知识库、Skill 与工具调用；公开门户保留在根目录旧前端，设备与 AI 管理统一进入若依后台。
 
-项目仓库：[YESlab-UAVtech/OpenLIMS](https://github.com/YESlab-UAVtech/OpenLIMS)。项目代码采用 [MIT](LICENSE)；第三方资源仍按各自许可分发。
+> 当前分支：`main`。阶段一/二迁移已提交；本轮 **Fork 冗余清理**（删除旧后端、Quartz/代码生成、旧部署、个人残留等）与 **AI 助手预设对话增强** 已提交并推送到 Fork [`ehhentai/myJavaHomework`](https://github.com/ehhentai/myJavaHomework) 的 `main` 分支，尚未合并到上游 `KaoXiaoYu/myJavaHomework`。运行前请阅读[课程设计运行与答辩指南](docs/course-design-guide.md)。
 
-> **架构迁移状态（2026-12-25，阶段二）**：后端为若依 RuoYi-Vue 3.9.3 多模块架构（启动入口 `ruoyi-admin`，原业务在 `ruoyi-openlims`）；课程演示库已切换为独立 MySQL 8 数据库 `openlims_course`，启动时由 Flyway 以基线 0 执行既有 `V1`–`V25` 业务迁移。若依后台已支持统一登录并自动换取 OpenLIMS 令牌，教师、核心成员、普通成员按角色看到不同菜单；**设备与耗材、AI 助手、AI 能力平台** 已迁入 `ruoyi-ui/` 的“实验室开放平台”（`/ruoyi/openlims/**`），旧门户与其余业务管理页继续保留。**本轮尚未提交或推送 GitHub**；当前状态、边界与验证见[若依迁移说明](docs/ruoyi-migration/README.md)。
+## 已实现的核心能力
 
-## 已实现的模块
+| 模块                                     | 能力                                                                                                                                                                          |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 设备与耗材（若依菜单）                   | 设备台账、借用申请、维修工单、耗材库存、统计报表（CSV 导出）；新增耗材支持留空自动生成唯一编码，手填去空格转大写并校验重复                                                    |
+| AI 助手（若依菜单）                      | SSE 流式会话、历史会话、工具调用卡片、知识库引用、失败/无 Key 降级；支持设备/借用/工单/耗材上下文绑定；支持 `/` 或「预设对话」入口按 6 类检索 29 条预设，未命中按普通消息发送 |
+| AI 能力平台（若依菜单，仅教师/核心学生） | 模型配置与测试、12 篇知识库文档与 24 条来源、分段与命中测试、3 份 Skill SOP、工具/知识库/Token 监控                                                                           |
+| AI 运行能力                              | `marked` + `DOMPurify` 渲染 Markdown（标题、强调、表格、代码等）；6 个真实业务工具 + `activate_skill`；本地 `embedding_json` 余弦召回与词项降级；未接 pgvector                |
+| 旧门户（保留）                           | 公开展示、成员/招新、任务/悬赏、项目团队、竞赛成果、讨论板、站内消息、积分与个人主页；旧设备页与旧 AI 管理页已迁入若依                                                        |
 
-> 下表“入口”保留旧门户路径；若依统一后台已提供设备与耗材、AI 助手、AI 能力平台三个页面，入口见[本地启动](#本地启动mysql-8-课程演示当前默认)。其余业务模块仍从旧门户进入。
-
-| 模块               | 入口                                                                               | 用途                                                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 公开官网           | `/`                                                                                | 简介、研究方向、项目、成员、成果、新闻、伙伴、3D 模型轮播、真实积分预览、基金摘要与日程                                       |
-| 主页内容编辑       | `/admin/homepage`                                                                  | 文案、栏目开关、精选与排序、伙伴 Logo、外链、GLB 上传与轮播                                                                   |
-| 公开成员与成果     | `/members/:profileId`、`/competition-results/:competitionId`                       | 安全的公开资料、项目和已审核获奖成果                                                                                          |
-| 账号与权限         | `/login`、`/register`、个人页密码表单                                              | 教师、核心学生、成员、游客；JWT、刷新轮换、注销、改密与管理员重置                                                             |
-| 成员管理与个人主页 | `/admin/members`、`/profile`、`/profile/edit`、`/complete-profile`                 | 角色、状态、档案、标签、头像、富文本、展示顺序、积分热力图与个人日程                                                          |
-| 招新与面试         | `/application`、`/admin/recruitment`                                               | 报名、初筛、场次预约、叫号、评价、技能测试、共享新手任务与直接转正                                                            |
-| 项目团队           | `/projects`、`/projects/new`、`/projects/:projectId`                               | 负责人、导师、团队成员、项目管理员、主图、进度和公开展示                                                                      |
-| 竞赛、成果与新闻   | `/competitions`、`/admin/achievements`                                             | 团队参赛登记、私有报名截图、完赛结果、证书/图集审核与外部新闻引用                                                             |
-| 讨论               | `/discussions`                                                                     | 公开阅读、成员发帖/回复/点赞、公告、置顶及内容管理                                                                            |
-| 通知               | `/inbox`、通知中心                                                                 | 业务系统消息、已读状态与按账号配置吉祥物；没有成员私信                                                                        |
-| 普通与新手任务     | `/tasks`、`/admin/tasks`、`/admin/tasks/onboarding`                                | 分配、子任务、提交、审核、普通任务按人补发、新手延期与转正                                                                    |
-| 悬赏与奖金         | `/bounties`、`/admin/bounties`                                                     | 自主接取、名额、先完成先得奖金、顺延与线下发放/本人领取台账                                                                   |
-| 积分               | `/points`、`/admin/points`、个人页                                                 | 库内项目/获奖竞赛关联发放、限额、账本、冲正、榜单与到期任务结算                                                               |
-| 实验室基金         | `/fund`、首页摘要                                                                  | 单个人民币账户的期初、收支、余额、撤销和审计记录                                                                              |
-| 设备与耗材管理     | `/equipment`（旧）、`/ruoyi/openlims/equipment`（若依）                            | 设备台账、借用申请与审批、维修工单、耗材库存出入库（编码可留空自动生成）、低库存预警、统计报表与 CSV 导出                     |
-| AI 智能体平台      | `/ruoyi/openlims/platform`、`/ruoyi/openlims/assistant`（若依）、`/admin/ai`（旧） | DeepSeek/通义千问配置、12 份知识库 RAG（单文档启停/上传解析）、3 份 Skill SOP、真实写库工具与监控；回答支持流式 Markdown 渲染 |
-
-逐个模块的角色、操作流程和限制见[使用指南](docs/user-guide.md)。测验、写题、项目即时聊天和竞赛批量导入没有实现；相关权限与历史字段保留，不把预留项作为可用功能。
-
-## 技术栈与结构
-
-- 旧门户前端（根目录 `src/`）：Vue 3、Vue Router、Vite 8、Tiptap、Three.js、Lucide SVG、ESLint/Prettier。
-- 若依管理端（`ruoyi-ui/`）：RuoYi-Vue3 3.9.3，Vue 3.5、Element Plus 2.14、Vite 6、Pinia、marked + DOMPurify（AI 回答流式与历史消息的安全 Markdown 渲染）；开发端口 5174、基础路径 `/ruoyi/`。
-- 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin`、`ruoyi-openlims`、`ruoyi-framework`、`ruoyi-system`、`ruoyi-quartz`、`ruoyi-generator`、`ruoyi-common`），Java 21、Spring Boot 4.1.2；若依侧 MyBatis + PageHelper，OpenLIMS 业务侧保留 Spring Security、JPA、Bean Validation、HTML 白名单清理与上传校验。
-- 数据库（当前默认）：独立 **MySQL 8** 库 `openlims_course`，`mysql` profile 读取私有配置 `config/openlims-private.yml`；若依系统表由 `sql/ry_20261117.sql`、`sql/quartz.sql` 与 `sql/upgrade/*` 初始化，业务表由 Flyway 在空库上以基线 0 执行既有 `V1`–`V25`（共 28 个脚本）。当前课程演示不需要 Redis。旧 H2 `local` profile 保留作无 MySQL 备选；旧 `backend/` 仅作对照与回滚。
-- 生产部署仍未闭环：Caddy/Docker 的 `/ruoyi/` 静态托管与 `/prod-api/` 反代、Redis 模式、生产密钥与备份恢复尚未在本轮演练；当前成果定位为本地 MySQL 8 课程演示环境，详见[若依迁移说明](docs/ruoyi-migration/README.md)。
-- 访问认证：若依后台 `/login` 使用 `sys_user` 账号与 RuoYi JWT，登录后前端经 `POST /api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 15 分钟 JWT（HttpOnly 刷新 Cookie 不变），设备与 AI 页面继续走 `/api/v1/**`。角色映射为 `admin`/`teacher` → `TEACHER`、`core` → `CORE_STUDENT`、`member` → `MEMBER`；旧门户原登录方式保留，两套密码不互通。
+## 架构与目录
 
 ```text
-config/               # 共享品牌与可配置外观
-src/                  # 旧门户真实页面、组件、路由和 API 客户端
-ruoyi-ui/             # RuoYi-Vue3 3.9.3 管理端（开发 /ruoyi/，5174）
-ruoyi-admin/          # 当前后端启动入口、application*.yml、若依 Web 控制器
-ruoyi-openlims/       # 原 OpenLIMS 业务：36 Controller / 34 Service / 测试 / 旧迁移
-ruoyi-framework/      # 若依安全、JWT、拦截器与数据源基础设施
-ruoyi-system/         # 若依 RBAC、字典、参数、通知、日志
-ruoyi-quartz/         # 若依定时任务
-ruoyi-generator/      # 若依代码生成
-ruoyi-common/         # 公共工具、注解与统一响应
-public/               # Logo、分享图、内置模型及第三方许可
-backend/              # 旧单体后端（回滚参考，本轮不推荐启动）
-skills/               # 领域 SOP 技能文档（启动自动同步至 AI 技能库）
-scripts/              # 业务冒烟、受控临时 MySQL
-deploy/               # Caddy、环境示例、部署/备份/引导脚本（若依路由待接入）
-docs/                 # 操作手册、需求、设计、迁移记录与验证
-design-system/        # 当前设计规则
-sql/                  # 若依 MySQL / H2 初始化脚本
+浏览器 ── 若依 JWT ──► ruoyi-admin:8080 ──► MySQL 8（openlims_course）
+  │                       ├─ /login、/system/**、/monitor/**、/getRouters（若依原生）
+  │                       └─ /api/v1/**（OpenLIMS：Bearer OpenLIMS 令牌）
+  ├─ ruoyi-ui:5174/ruoyi/  若依管理端 + OpenLIMS 工作台/三个业务页
+  └─ 旧门户:5173           公开与未迁移业务页
 ```
 
-旧门户本地 Vite 把 `/api`、`/actuator` 转发到 8080；若依管理端 Vite 把 `/dev-api` 转发到 8080，`base` 为 `/ruoyi/`。生产 Caddy 的若依路由尚未接入，旧门户的 SPA、HTTPS 和 API 代理配置保持不变。数据库、上传、备份和环境密钥均不进入 Git（`config/openlims-private.yml` 已被忽略）。
+| 路径                                                 | 说明                                                                                                  |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ruoyi-admin/`                                       | 若依启动模块、Spring 配置、MySQL/H2 profile                                                           |
+| `ruoyi-openlims/`                                    | OpenLIMS 业务、AI 能力、JPA、Flyway 业务迁移（`V1`–`V25` + H2 对齐迁移 `V5__drop_unused_ruoyi.sql`）  |
+| `ruoyi-framework/`、`ruoyi-system/`、`ruoyi-common/` | 若依基础设施（保留实际使用的安全、缓存、数据源、系统与日志模块）                                      |
+| `ruoyi-ui/`                                          | RuoYi-Vue3 3.9.3 管理端；`src/views/openlims/**` 为迁入页面，`src/views/index.vue` 为 OpenLIMS 工作台 |
+| `src/`、`public/`                                    | 旧门户静态展示与业务页面                                                                              |
+| `sql/`                                               | 精简后的若依 MySQL 初始化、`sql/upgrade/` 升级脚本、H2 初始化                                         |
+| `scripts/ruoyi-openlims-acceptance/`                 | RBAC、数据库事务、知识库来源、从零启动与真实模型验收脚本                                              |
+| `config/openlims-private.example.yml`                | 私有配置模板；真实 `config/openlims-private.yml` 被忽略，禁止提交                                     |
+| `docs/`、`DEVLOG.md`                                 | 课程指南、迁移说明、历史设计与开发日志                                                                |
 
-## 本地启动（MySQL 8 课程演示，当前默认）
+**技术栈**：Java 21（编译目标）、Spring Boot 4.1.2、Maven、MyBatis + PageHelper（若依侧）/ JPA + Flyway（业务侧）、Spring Security、MySQL 8（本机验证 8.0.45，课程演示不需要独立 Redis）；`ruoyi-ui` 为 Vue 3 + Element Plus + Vite，旧门户为 Vue 3 + Three.js。
 
-需要 JDK 21+、Maven、Node.js 22.13+、npm 10+、MySQL 8（本轮实测 8.0.45）。当前课程演示模式不依赖 Redis。以下命令在仓库根目录执行，MySQL 客户端使用你自己的账号/密码。
+> 与参考评分项的差异：实际技术栈是 Spring Boot 4 / JDK 21 / Vue 3 + Element Plus / JPA / JSON 向量，不是 Boot 3 / JDK 17 / Vue 2 / ElementUI / pgvector；这是沿用当前仓库依赖的结果，详见迁移说明。
 
-### 1. 初始化独立数据库
+**本轮已清理的 Fork 冗余**：旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator`、Swagger、Druid 监控页、旧 `deploy/`/Dockerfile/CI、旧门户重复设备与 AI 页面、`promo/`、`.vscode` C++ 配置、`.cph/`、`.openai/`、`code.bin`、`pelican.html` 等。业务定时仍由原 `@Scheduled` 执行。
 
-只创建课程演示库 `openlims_course`，不要指向实验室已有业务库。先导入若依系统表、再执行登录与菜单升级脚本；OpenLIMS 业务表在第一次启动后端时由 Flyway 自动创建。
+## 快速开始（MySQL 8 课程演示）
+
+环境：JDK 21+、Maven 3.9+、Node.js 22.13+、npm 10+、MySQL 8。以下命令在仓库根目录执行。
+
+### 1. 建库并导入 SQL
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS openlims_course CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 mysql -u root -p openlims_course < sql/ry_20261117.sql
-mysql -u root -p openlims_course < sql/quartz.sql
 mysql -u root -p openlims_course < sql/upgrade/20261225_openlims_unified_login.sql
 mysql -u root -p openlims_course < sql/upgrade/20261225_openlims_ruoyi_menus.sql
-# 仅旧库已导入过若依系统表且仍显示“若依官网”菜单时执行；新库无需：
-# mysql -u root -p openlims_course < sql/upgrade/20261225_hide_ruoyi_website_menu.sql
 ```
 
-PowerShell 若不支持 `<` 重定向，可改用 `Get-Content .\sql\ry_20261117.sql -Raw -Encoding UTF8 | mysql -u root -p --default-character-set=utf8mb4 openlims_course`，或使用 `mysql ... -e "source ..."`。
+- PowerShell 可用 `Get-Content .\sql\ry_20261117.sql -Raw -Encoding UTF8 | mysql -u root -p --default-character-set=utf8mb4 openlims_course`。
+- **已有旧库升级**时再执行 `sql/upgrade/20261225_drop_unused_ruoyi.sql`（幂等删除已下线的 Quartz/代码生成/Druid 菜单、演示公告与冗余表）；旧库如还有“若依官网”菜单，执行 `sql/upgrade/20261225_hide_ruoyi_website_menu.sql`。
+- OpenLIMS 业务表由首次启动的 Flyway 自动创建；首次启动还提供从零验收脚本（见下）。
 
 ### 2. 私有配置
 
@@ -89,106 +65,100 @@ PowerShell 若不支持 `<` 重定向，可改用 `Get-Content .\sql\ry_20261117
 cp config/openlims-private.example.yml config/openlims-private.yml
 ```
 
-填写 `openlims.database.url`（默认指向 `jdbc:mysql://127.0.0.1:3306/openlims_course?...`）、用户名/密码、至少 32 字节的 JWT 密钥与演示账号初始密码。AI Key 可稍后在「AI 能力平台 → 模型配置」填写，也可写入 `openlims.ai.deepseek.api-key` 或环境变量。**本机已把真实 DeepSeek Key 写入该被忽略的 `openlims-private.yml` 并完成真实调用实测（见[课程指南第 7 节](docs/course-design-guide.md)），密钥不会进入 Git。** `config/openlims-private.yml` 已被 `.gitignore` 忽略，**切勿提交**；可用环境变量 `OPENLIMS_PRIVATE_FILE` 指向其他私有配置。默认 `SPRING_PROFILES_ACTIVE=mysql`（见 `ruoyi-admin/src/main/resources/application.yml`）。
+填写 `openlims.database.*`（库名 `openlims_course`）、数据库账号密码、至少 32 字节的 `jwt.secret` 与演示账号初始密码。AI Key 可在「AI 能力平台 → 模型配置」填写，也可写到 `openlims.ai.deepseek.api-key` 或环境变量。**真实 Key 只放被忽略的私有配置**；切勿提交。默认 profile 为 `mysql`（见 `ruoyi-admin/src/main/resources/application.yml`），可用 `OPENLIMS_PRIVATE_FILE` 指向其他私有配置。
 
-### 3. 启动后端与前端
+### 3. 启动
 
 ```bash
-# 终端一：后端（8080）；首次或代码改动后先打包
+# 终端一：后端（8080），首次或代码改动后先打包
 mvn -pl ruoyi-admin -am package -DskipTests
 java -jar ruoyi-admin/target/ruoyi-admin.jar
-```
 
-```bash
-# 终端二：若依统一后台（5174，路径 /ruoyi/）
+# 终端二：若依管理端（5174，路径 /ruoyi/）
 cd ruoyi-ui
 npm ci
-npm run dev -- --host 127.0.0.1
-```
+npm run dev '--' '--host' '127.0.0.1'
 
-```bash
-# 终端三（可选）：旧门户（5173），其余旧业务管理页仍在这里
+# 终端三（可选）：旧门户（5173）
 npm ci
-npm run dev -- --host 127.0.0.1
+npm run dev '--' '--host' '127.0.0.1'
 ```
 
-后端必须从仓库根目录启动（私有配置相对路径为 `./config/openlims-private.yml`，上传目录与 H2 文件库也在 `./data/` 下）。首次启动会由 Flyway 自动执行业务迁移 `V1`–`V25`（含 `7.1`、`7.1.1`、`7.1.2`，共 28 个脚本；加基线 0 共 29 条记录），并初始化演示数据。旧 `backend/` 仅作回滚对照，不再是推荐运行入口；无 MySQL 时可临时使用 `SPRING_PROFILES_ACTIVE=local java -jar ...`（H2 文件库 `./data/openlims-ruoyi`，非本轮 MySQL 验证路径）。
+- **Windows PowerShell 5.1 注意**：未加引号的 `--` 会被吞掉，`--host` 丢失后 Vite 会把 `127.0.0.1` 当成项目根目录，页面全部 404。请照上面把 `--`、`--host`、`127.0.0.1` 分别加引号（bash 下等价）。也可以只写 `npm run dev`，此时两个前端的 Vite 配置都会监听所有网卡。
 
-访问入口：
+后端需从仓库根目录启动（私有配置相对路径 `./config/openlims-private.yml`）。首次启动执行 `V1`–`V25`（含 `7.1`、`7.1.1`、`7.1.2`，共 28 个脚本；加基线 0 共 29 条记录）并初始化演示数据。没有 MySQL 时可临时用 `SPRING_PROFILES_ACTIVE=local java -jar ruoyi-admin/target/ruoyi-admin.jar`（H2 文件库 `./data/openlims-ruoyi`，非课程验收数据链路）。
 
-| 入口                     | 地址                                             |
-| ------------------------ | ------------------------------------------------ |
-| 若依统一后台             | `http://127.0.0.1:5174/ruoyi/`                   |
-| └ 设备与耗材             | `http://127.0.0.1:5174/ruoyi/openlims/equipment` |
-| └ AI 助手                | `http://127.0.0.1:5174/ruoyi/openlims/assistant` |
-| └ AI 能力平台            | `http://127.0.0.1:5174/ruoyi/openlims/platform`  |
-| 旧门户（保留）           | `http://127.0.0.1:5173/`，后台 `/admin`          |
-| 旧门户设备页 / AI 管理页 | `http://127.0.0.1:5173/equipment`、`/admin/ai`   |
-| 若依 Swagger             | `http://127.0.0.1:8080/swagger-ui/index.html`    |
-| 健康检查                 | `http://127.0.0.1:8080/actuator/health`          |
+入口：
 
-若依后台与旧门户演示账号（本地演示密码，请勿用于生产）：
+| 入口                           | 地址                                             |
+| ------------------------------ | ------------------------------------------------ |
+| 若依统一后台 / OpenLIMS 工作台 | `http://127.0.0.1:5174/ruoyi/`、`/ruoyi/index`   |
+| 设备与耗材                     | `http://127.0.0.1:5174/ruoyi/openlims/equipment` |
+| AI 助手                        | `http://127.0.0.1:5174/ruoyi/openlims/assistant` |
+| AI 能力平台                    | `http://127.0.0.1:5174/ruoyi/openlims/platform`  |
+| 旧门户                         | `http://127.0.0.1:5173/`，旧后台 `/admin`        |
+| 健康检查                       | `http://127.0.0.1:8080/actuator/health`          |
 
-| 入口     | 账号      | 密码                     | 角色 / 说明                                                  |
-| -------- | --------- | ------------------------ | ------------------------------------------------------------ |
-| 若依后台 | `admin`   | `admin123`               | RuoYi 超级管理员；换取 OpenLIMS 令牌后映射 `TEACHER`         |
-| 若依后台 | `teacher` | `admin123`               | 映射 `TEACHER`，可管理设备/耗材、AI 平台、AI 助手            |
-| 若依后台 | `core`    | `admin123`               | 映射 `CORE_STUDENT`，管理权限同教师                          |
-| 若依后台 | `member`  | `admin123`               | 映射 `MEMBER`，仅设备/耗材业务与 AI 助手，不显示 AI 能力平台 |
-| 旧门户   | `teacher` | `OpenLIMS-Teacher-2026!` | 教师在旧门户登录（旧登录密码不变）                           |
-| 旧门户   | `core`    | `OpenLIMS-Core-2026!`    | 核心学生在旧门户登录                                         |
-| 旧门户   | `member`  | `OpenLIMS-Member-2026!`  | 普通成员在旧门户登录                                         |
+旧门户中的 `/equipment` 与 `/admin/ai` 页面已移除，旧门户的工作台入口、快捷入口与站内消息改为跳转若依对应页面；旧书签请改用上表地址。
 
-若依后台验证码开关 `sys.account.captchaEnabled` 为数据库配置，本轮交付已恢复为 `true`（登录页显示数学验证码）；自动化脚本临时关闭后必须恢复。若依账号与旧门户账号按用户名对应，旧门户原登录方式的密码未同步；若依新增的用户名首次换取 OpenLIMS 令牌时会自动创建同名业务账号。旧门户游客注册、演示数据初始化与管理员重置密码（固定值 `OpenLIMS521`，首次登录后应立即改密）保持原有行为。
+### 4. 演示账号（本地演示弱口令，禁止用于生产）
 
-## 品牌与外观配置
+| 入口     | 账号                          | 密码                                                                       | 角色 / 说明                                            |
+| -------- | ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 若依后台 | `admin`                       | `admin123`                                                                 | 超级管理员；业务映射 `TEACHER`                         |
+| 若依后台 | `teacher` / `core`            | `admin123`                                                                 | `TEACHER` / `CORE_STUDENT`：设备耗材、AI 平台、AI 助手 |
+| 若依后台 | `member`                      | `admin123`                                                                 | `MEMBER`：设备/耗材业务与 AI 助手，不显示 AI 能力平台  |
+| 旧门户   | `teacher` / `core` / `member` | `OpenLIMS-Teacher-2026!` / `OpenLIMS-Core-2026!` / `OpenLIMS-Member-2026!` | 旧门户原登录，密码体系与若依独立                       |
 
-名称和图片路径只改 [`config/branding.json`](config/branding.json)：`name`、`displayName`、`fullName`、`description`、`logo`、`logoOnDark`、`favicon`、`shareImage`、`repositoryUrl`。替换 Logo 时把文件放到 `public/`，同时提供深色底版本；默认 SVG 字标内的文字需要随图片本身修改。前端、HTML 元数据和 Java 默认内容共享该配置，修改后重建前后端。源码身份优先于历史 CMS 名称，其他主页文案和内容仍从主页编辑维护，既有数据不被批量改写。
+若依验证码 `sys.account.captchaEnabled` 默认/交付为 `true`；自动化验收临时关闭后必须恢复。若依账号按用户名映射到同名业务账号；旧门户游客注册、演示初始化与管理员重置密码保持原行为。
 
-[`config/appearance.json`](config/appearance.json) 提供四套共用真实业务页面的外观：
-
-| 配置值            | 适合场景                 | 风格                         |
-| ----------------- | ------------------------ | ---------------------------- |
-| `general`（默认） | 通用科研团队             | 蓝灰、系统无衬线、均衡圆角   |
-| `academic`        | 基础研究、人文及学术机构 | 靛蓝纸面、衬线标题、细线分区 |
-| `engineering`     | 计算机、机器人及工程团队 | 青蓝、等宽标题、网格与直角   |
-| `life-science`    | 生命科学、环境及交叉研究 | 森林绿、柔和表面与较大圆角   |
-
-修改 `defaultPreset`，或复制 `.env.example` 为 `.env.local` 设置 `VITE_UI_PRESET=academic`。环境变量优先，非法配置会明确报错。每套可独立修改 `light`、`dark` 语义颜色、`fontBody`、`fontHeading`、`radius`；修改后重启 Vite/重新构建。亮暗切换仍按浏览器保存。无外部字体服务依赖，科研领域文字/模型可由主页编辑自行调整。
-
-CI 构建通过仓库变量 `OPENLIMS_UI_PRESET` 选择外观，默认 `general`；本地 Docker 构建可传 `--build-arg VITE_UI_PRESET=engineering`。这是构建时配置，生产环境文件修改不能改变已有镜像。
-
-## 检查、测试与生产部署
+## 验证与验收
 
 ```bash
-# 旧门户前端：ESLint、全仓 Prettier 格式检查与 Vite 生产构建
+# 旧门户与根脚本检查（ESLint / Prettier / Vite 构建）
 npm run check
 
-# 若依管理端：生产构建（产物 ruoyi-ui/dist，base 为 /ruoyi/）
-cd ruoyi-ui && npm run build:prod
-
-# 后端：全量 171 项自动化测试（在仓库根目录执行）
+# 后端回归（测试使用独立 H2 + 测试专用启动类，不依赖 MySQL/Redis）
 mvn -pl ruoyi-openlims -am test
 
-# 后端：打包（跳过重复测试）
-mvn -pl ruoyi-admin -am package -DskipTests
+# 若依管理端生产构建（输出 ruoyi-ui/dist）
+cd ruoyi-ui && npm run build:prod
 ```
 
-`npm run check` 包含旧门户的 lint、全仓格式检查和生产构建；`mvn -pl ruoyi-openlims -am test` 运行 171 项后端测试。AI 模型配置（DeepSeek / 通义千问）、设备全流程手工测试及答辩 3 项现场抽验步骤见[课程设计运行与答辩指南](docs/course-design-guide.md)。本地验收脚本（`.codex-run/`，不进入版本库）会真实创建设备/工单/会话等数据，只能用于隔离演示环境，运行后需按迁移说明清理。本轮在本地私有配置写入真实 DeepSeek Key 后完成外部实测：**普通 SSE 对话、只读设备查询工具调用、知识库词项降级召回问答共 16/16 通过**；同时保留本地 Mock 全链路（含写库建单）验证，具体结果与边界见课程指南第 7、8 节。旧后端仍可使用 `cd backend && ./mvnw package`。
+**2026-12-25 课程验收基线**：后端 `171` 项测试通过；旧门户 `npm run check` 通过；若依前端构建通过。浏览器/接口验收与证据位于本地忽略目录 `.codex-run/acceptance/`：
 
-**课程验收整改与补充证据（2026-12-25 傍晚）**：耗材新增支持“留空自动生成唯一编码”，AI 助手流式与历史回答支持 Markdown（标题、强调、表格）；修复成员查询设备详情时越权看到他人近期借用/报修记录的问题。最终回归：后端 **171 项全过**、若依管理端生产构建通过、根 `npm run check` 退出码 0。RBAC 60 项、数据库/日志/事务 115 项断言+16 项 JUnit、知识库 12 篇真实来源与下线前后对比、从零启动两遍 45/45、真实 DeepSeek Markdown 浏览器验收 15/15、UI 交互/移动/对比度与真实模型 smoke 16/16 的证据索引见[课程指南 7.1 节](docs/course-design-guide.md)与[验收证据索引](.codex-run/acceptance/INDEX.md)；测试数据（`TEST-SKY-*`、`TEST-ACC-*` 等）及尚未修复的真实 MySQL 并发/403 响应形态边界见课程指南第 8 节。**不声称已完成并发加固或已提交/推送 GitHub。**
+- RBAC 菜单、按钮、数据权限、跨角色流转：`rbac/REPORT.md`（60/60）。
+- 直接查库、关键操作日志、状态机与事务一致性：`db/REPORT.md`（115 项断言 + JUnit `EquipmentTransactionRollbackTests` 16/16）。
+- 知识库 12 篇文档 24 条可核验来源、下线前后检索/回答差异：`kb/sources-verification.md`。
+- 从零启动（独立库 `openlims_from_zero_acceptance`、端口 18080）：`from-zero/INDEX.md`（清理前连续两遍 45/45；**清理后复验 44/44**，`run-20261225-193322`）。
+- 真实 DeepSeek 模型、只读工具调用、知识库降级召回与长回答 Markdown 浏览器验收：16/16、15/15（报告在 `.codex-run/` 根目录）。
+- 前端美化后交互 31/31、移动 27/27、明暗对比度 0 项低于阈值：`.codex-run/ui-review/ui-polish/`。
+- AI 助手预设对话：29 条预设 / 6 个分类，单元测试 29/29，真实后端与真实 DeepSeek 下浏览器验收 44/44（明暗桌面与 375px 移动、键盘/筛选/点击/无匹配原文发送/刷新持久化/对比度/2 次真实流式请求）：`.codex-run/acceptance/presets/`、`.codex-run/ui-review/ui-presets/`。
 
-[正式部署手册](docs/production-deployment.md) 描述既有 `backend/` 的生产方案，包含环境要求、Fork 发布、初始管理员、Ubuntu 引导/手动部署、升级、备份恢复及排错。**若依架构的生产部署（`/ruoyi/` 静态托管、`/prod-api/` 去前缀反代、MySQL 8 + Redis、旧业务迁移演练）尚未在本轮接入**，上线前需按[若依迁移说明](docs/ruoyi-migration/README.md)的待办补齐验证。生产不使用 H2/演示密码，也不使用 `npm run preview`。
+**Fork 清理后复验（2026-12-25 晚间）**：`mvn -pl ruoyi-openlims -am test` **171 项通过**；`npm run check`、`ruoyi-ui npm run build:prod` 与后端 `mvn -pl ruoyi-admin -am package -DskipTests` 均退出码 0。主库 `openlims_course` 已备份后应用 `sql/upgrade/20261225_drop_unused_ruoyi.sql`：表 99→84、菜单 88→70、旧公告 3→0、移除候选表 0；空库导入同一套 SQL 并以 `from-zero.ps1` 重启验证 **44/44 PASS**（3 份 SQL、Flyway 29 行、自动编码 `CON-20261225-21850E`、结束后自动删库停进程）。证据：`.codex-run/cleanup-backup/`、`.codex-run/acceptance/from-zero/run-20261225-193322/`、`cleanup-test.log`、`cleanup-root-check3.log`、`cleanup-ui-build.log`。
 
-**既有数据库升级限制：** 上传前已取回官方仓库历史，恢复上轮仅改过变量名的 V20 原件，全部历史迁移与远端基线逐字节一致。历史 SQL 内部旧变量名为兼容性例外保留，不作为产品品牌。升级前仍必须核对实际已部署提交与 `flyway_schema_history`，有差异停止部署。禁止改 checksum 或执行 `repair` 掩盖问题。H2 测试不覆盖 MySQL SQL；新增结构一律使用更高版本迁移，预生产 MySQL 8.4 演练和备份恢复仍是上线前必要步骤。
+**AI 助手预设对话增强（2026-12-25 晚）**：新增 29 条预设 / 6 个分类与 `/` 触发、关键词过滤；单元 29/29、真实后端与真实 DeepSeek 浏览器验收 44/44（明暗桌面与 375px 移动、键盘/点击/刷新持久化、0 项对比度不达标、2 次真实流式请求成功）。`ruoyi-ui npm run build:prod`、根 `npm run check` 与 `git diff --check` 通过；仅改若依前端，未改后端接口与数据库。证据：`.codex-run/acceptance/presets/`、`.codex-run/ui-review/ui-presets/`、`.codex-run/presets-ui-build.log`、`.codex-run/presets-root-check.log`。
 
-## 文档与参与贡献
+从零启动复验：
 
-- [模块使用指南](docs/user-guide.md)、[品牌与外观技术方案](docs/open-source-adaptation.md)
-- [若依架构迁移说明](docs/ruoyi-migration/README.md)、[接口盘点](docs/ruoyi-migration/api-inventory.md)
-- [部署、初始化、升级与恢复](docs/production-deployment.md)
-- [后端启动](backend/README.md)、[API 模块边界](backend/docs/module-boundaries.md)、[角色权限](backend/docs/access-control.md)
-- [验证结果与限制](docs/open-source-verification.md)、[开发日志](DEVLOG.md)
-- [贡献指南](CONTRIBUTING.md)、[安全策略](SECURITY.md)
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ruoyi-openlims-acceptance\from-zero.ps1 -RepoRoot (Get-Location).Path
+```
 
-项目代码采用 MIT。`public/models/` 中模型的来源、修改说明及 Apache-2.0/BSD-3-Clause 许可必须继续保留，不能用 MIT 替代第三方许可。第三方依赖和实验室自行上传的内容同样不被本项目许可证重新授权。
+真实模型验收需先在私有配置填写聊天模型 Key，再按 [课程指南](docs/course-design-guide.md) 执行 `scripts/ruoyi-openlims-acceptance/real-ai-smoke.mjs`；验收会产生临时会话/测试数据，运行前请阅读脚本文档并在验收库使用。
+
+## 已知边界（不要夸大）
+
+- **不是全站迁移**：招新、任务、悬赏、项目、竞赛、积分、基金、讨论、消息、个人主页等仍在旧门户；设备/耗材与 AI 已迁入若依。
+- **并发安全未修复**：真实 MySQL 下已复现借用/工单状态机重复执行、重复扣耗材风险；现有事务回滚测试不能替代 InnoDB 并发修复。
+- **403 响应形态不统一**：`/api/v1/admin/**` 为 HTTP 403，部分旧业务方法级 `@PreAuthorize` 为 HTTP 200 + body `code=403`；前端需按 body code 处理。
+- **审计边界**：旧业务使用 `equipment_operation_logs` 与 `consumable_stock_logs`，不写 `sys_oper_log`；新增耗材暂未写这两类日志。
+- **真实 AI 范围**：真实 DeepSeek 已测普通回答、只读设备工具与知识库降级召回；真实向量嵌入未配置，写库建单全链路以本地 Mock 验证为准。
+- **生产未闭环**：独立部署、反代、Redis、HTTPS、备份恢复、密钥托管未演练；旧 Docker/Caddy 文件已删除。测试数据标识为 `TEST-SKY-*`、`TEST-ACC-*`、`CON-20261225-*`，不要当真实业务数据。
+
+## 文档
+
+- [课程设计运行与答辩演示指南](docs/course-design-guide.md)
+- [若依架构迁移说明与验证记录](docs/ruoyi-migration/README.md)
+- [从零启动验收说明](scripts/ruoyi-openlims-acceptance/from-zero.README.md)
+- [贡献约定](CONTRIBUTING.md)、[安全策略](SECURITY.md)、[开发日志](DEVLOG.md)

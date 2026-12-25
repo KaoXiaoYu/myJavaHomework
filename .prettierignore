@@ -1,11 +1,7 @@
 .codex-run/
-.openai/
-backend/data/
-backend/target/
 dist/
 node_modules/
 public/
-promo/
 package-lock.json
 .ruoyi-probe/
 .upstream/
@@ -15,4 +11,3 @@ data/
 target/
 docs/ruoyi-migration/
 login-*.json
-pelican.html

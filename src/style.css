@@ -50,115 +50,6 @@ a:focus-visible,
   outline-offset: 4px;
 }
 
-/* 全站最近比赛提醒 */
-.competition-countdown {
-  position: fixed;
-  z-index: 60;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  width: min(380px, calc(100vw - 40px));
-  padding: 15px 16px;
-  border: 1px solid rgba(241, 199, 121, 0.55);
-  border-radius: 12px;
-  color: var(--color-inverse-foreground);
-  background: rgba(15, 35, 64, 0.96);
-  box-shadow: 0 20px 52px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(14px);
-}
-.competition-countdown-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(241, 199, 121, 0.42);
-  border-radius: 50%;
-  color: var(--color-inverse-highlight);
-  background: rgba(255, 255, 255, 0.06);
-}
-.competition-countdown-copy {
-  min-width: 0;
-}
-.competition-countdown-copy p {
-  margin: 0 0 4px;
-  color: var(--color-inverse-highlight);
-  font-family: var(--font-body);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-.competition-countdown-copy > strong {
-  display: block;
-  overflow: hidden;
-  color: var(--color-inverse-foreground);
-  font-family: var(--font-body);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.competition-countdown-copy > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  margin-top: 6px;
-  color: var(--color-inverse-muted);
-  font-family: var(--font-body);
-  font-size: 11px;
-}
-.competition-countdown-copy small {
-  overflow: hidden;
-  color: var(--color-inverse-accent);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.competition-countdown-copy small::before {
-  content: '·';
-  margin-right: 5px;
-  color: var(--color-text-secondary);
-}
-.competition-countdown-days {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  min-width: 58px;
-  color: var(--color-inverse-highlight);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.competition-countdown-days b {
-  font-family: var(--font-body);
-  font-size: 34px;
-  line-height: 1;
-}
-.competition-countdown-days span {
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-}
-.competition-countdown > a {
-  grid-column: 2 / -1;
-  width: fit-content;
-  color: var(--color-inverse-accent);
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 700;
-  text-underline-offset: 3px;
-}
-.countdown-pop-enter-active,
-.countdown-pop-leave-active {
-  transition:
-    opacity var(--duration-base) var(--ease-out),
-    transform var(--duration-base) var(--ease-out);
-}
-.countdown-pop-enter-from,
-.countdown-pop-leave-to {
-  opacity: 0;
-  transform: translateY(12px);
-}
 .site-shell {
   overflow: clip;
 }
@@ -2646,18 +2537,6 @@ footer p {
     flex-direction: column;
     gap: 20px;
     padding: 24px 20px;
-  }
-  .competition-countdown {
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(12px, env(safe-area-inset-bottom));
-    width: calc(100vw - 24px);
-    padding: 13px;
-  }
-  .competition-countdown-copy > strong {
-    font-size: 13px;
-  }
-  .competition-countdown-days b {
-    font-size: 30px;
   }
   .project-modal dl {
     grid-template-columns: 1fr;

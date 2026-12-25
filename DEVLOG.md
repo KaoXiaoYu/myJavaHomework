@@ -6,10 +6,10 @@
 ## 当前状态
 
 - 前端：旧门户 Vue 3 + Vite（`src/`）保留未迁移模块与旧 `/admin`；若依管理端 `ruoyi-ui/`（Vue 3 + Element Plus）已接入系统管理/监控/工具与“实验室开放平台”三页面（设备与耗材、AI 助手、AI 能力平台）。
-- 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。原 `backend/` 与旧业务模块保留对照。
+- 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator` 等冗余已在 Fork 清理中删除（已提交并推送）。
 - 角色与认证：若依 `sys_user`（`admin` / `teacher` / `core` / `member`，演示密码 `admin123`）登录后，通过 `/api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 业务令牌；业务角色映射为 `TEACHER` / `CORE_STUDENT` / `MEMBER`。旧门户密码体系仍未合并。
-- 尚未实现：其余旧业务模块迁入若依、生产 Caddy/Docker/Redis 部署演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
-- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已在本地提交 `7331e0c`。GitHub 提交状态见本日志末尾，[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
+- 尚未实现：其余旧业务模块迁入若依、生产环境反向代理/HTTPS/Redis 缓存与备份演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
+- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已提交（本地 `7331e0c`、`19a60a5`）；此后 Fork 清理与 AI 助手预设对话增强已完成，并已提交推送到 Fork `ehhentai/myJavaHomework` 的 `main` 分支（见本日志末尾）。[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
 
 ## 使用说明补充
 
@@ -1958,3 +1958,32 @@
 - 通过本机代理抓取 `KaoXiaoYu/myJavaHomework` 的 `main`，远端提交为 `296bd31`，本地项目提交在其上领先 1 个提交。HTTPS 登录后，推送预检返回 403，当前账号对原仓库没有写权限。
 - 经用户确认，提交目标为 [`ehhentai/myJavaHomework`](https://github.com/ehhentai/myJavaHomework) 的 `main`。已创建 Fork，并核对推送前其 `main` 与原仓库均为 `296bd31`，可快进更新。现有项目提交保持原样，本次补记使用独立的文档提交。
 - 验证：使用 `git diff --check -- DEVLOG.md` 检查本次文档改动；本轮仅处理 Git 提交，使用此前课程验收的构建和测试记录。课程设计待办仍见前一条记录。
+
+## 2026-12-25 晚：Fork 冗余清理与清理后回归
+
+- 用户 m05250 说明已有 fork 作为基底备份，要求清理继承的冗余内容并使项目保持可用。本轮开始时只改工作区、未提交；清理后 `HEAD` 仍为 `19a60a5`。随后用户要求提交到 Fork，已完成提交与推送（见文末「提交到 Fork」）。
+- **删除范围（492 个跟踪文件；本轮工作区 `git diff --stat` 共 530 files changed / +494 / -70453，含文档与 38 个修改文件，未计 3 个未跟踪新文件）**：旧 `backend/` 329 文件（业务唯一实现已在 `ruoyi-openlims/`）、`ruoyi-quartz` 21、`ruoyi-generator` 38、旧 `promo/` 21、旧 `deploy/` 5、旧门户重复设备/AI 页面与 API、旧 `.github/workflows/ci-images.yml`、`Dockerfile`、`compose.yaml`、`.dockerignore`、`ruoyi-ui/src/views/{tool,monitor/job,monitor/druid}` 等 SaaS 后台页面/旧指令与工具、Swagger、Druid 监控页、`.vscode` C++ 配置、`.cph/`、`.openai/`、`code.bin`、`pelican.html`、`scripts/process_logo_variants.swift`、`public/logo-variants/` 等演示残留；`sql/quartz.sql` 与两份旧 H2 SQL 删除。
+- **结构调整**：根 `pom.xml` 只保留 admin/framework/system/common/openlims；admin 去 Quartz/Generator/Swagger 依赖与配置，`application.yml` 默认 profile 设为 mysql；`ruoyi-framework` 保留数据源过滤并移除 Druid 监控/广告过滤器；新增 `ruoyi-ui/src/views/index.vue` 工作台首页；旧门户设备/AI 入口、`NotificationCenter` 与 `InboxView` 改跳转若依页面（新增 `src/services/ruoyiNavigation.js`），移除旧 `EquipmentHubView`、`AdminAiPlatformView`、`AiCopilotDrawer`、`equipmentAiApi` 及对应旧 API；`ruoyi-ui` 依赖清理并引入 `sortablejs`；根脚本/配置/文档同步。
+- **数据与升级脚本**：`sql/ry_20261117.sql` 去掉 Quartz/生成器表、旧演示菜单/公告/字典；新增 `sql/upgrade/20261225_drop_unused_ruoyi.sql` 与 H2 `ruoyi-h2/V5__drop_unused_ruoyi.sql`（按表/菜单/公告/字典逐项幂等清理，公告列名使用 `notice_title`；首次临时库演练曾因误写 `title` 失败，修正后重验）。`from-zero.ps1` 改为导入 3 份 SQL 并删除下线模块检查；`from-zero.README.md`、`docs/course-design-guide.md`、`docs/ruoyi-migration/README.md`、`README.md` 更新。
+- **清理后验证**：
+  - 后端 `mvn -pl ruoyi-openlims -am test`：**171 项，0 失败/0 错误/0 跳过**，BUILD SUCCESS（`cleanup-test.log`）；`mvn -pl ruoyi-admin -am package -DskipTests` 退出码 0，清理后 jar 启动于 8080，健康检查 `UP`，Started 23.7 s（`run-backend.log`）。
+  - 根 `npm run check` 退出码 0（`cleanup-root-check3.log`）；`ruoyi-ui npm run build:prod` 退出码 0（`cleanup-ui-build.log`）。
+  - 主库升级：先备份 `.codex-run/cleanup-backup/openlims_course-before-cleanup-20261225.sql`（465,553 B），再应用 `20261225_drop_unused_ruoyi.sql`；**表 99→84、旧模块表 0、菜单 88→70、下线条目 0、公告 3→0、公告已读 0、openlims 菜单 4、角色授权 11**。临时库导入同套 SQL（含重复执行）验证通过后删除。
+  - 从零启动：`from-zero.ps1` **PASS 44/44**（`run-20261225-193322`，64.3 s，3 份 SQL，Flyway 29 行，4 菜单/11 授权，设备 8/耗材 8/知识库 12 篇 51 段/技能 3/模型 3，自动编码 `CON-20261225-21850E`，18080 实例结束自动停止、临时库删除，主库未被写入）；from-zero README/索引已补本轮记录。
+- **边界**：清理不涉及 AI 与设备业务逻辑；清理后的完整浏览器 E2E 与真实 DeepSeek 调用未重跑（`playwright` 在当前环境不可用），沿用 2026-12-25 傍晚的 60/60 RBAC、DB 115 断言+事务 16/16、Markdown 15/15、真实模型 16/16 等清理前证据；清理后已通过后端全测试、前端/旧门户构建、接口/菜单/权限从零验收。此前记录的并发状态机、403 响应不一致、新增耗材未写业务日志、真实 embedding 未配置等边界未在本轮修改。
+- **收尾**：已停止清理后启动的后端（8080）和 from-zero 临时实例；MySQL 3306 保持运行；待人工审阅工作区后再决定提交（其后已审阅并提交，见文末「提交到 Fork」）。清理验证复跑命令见 README 与课程指南 7.2 节。
+
+## 2026-12-25 晚：本机 Windows 启动实测与 PowerShell 启动命令修正
+
+- 用户询问启动方式；按 README 在本机逐条实测（MySQL80 服务 3306 保持运行未动，Java 24.0.2、Maven 3.9.11、Node 22.15.1、npm 10.9.2；`config/openlims-private.yml`、`ruoyi-admin/target/ruoyi-admin.jar` 与两端 `node_modules` 均已在位）。
+- 启动验证：仓库根目录 `java -jar .\ruoyi-admin\target\ruoyi-admin.jar` → 22.4 秒 `Started RuoYiApplication`，`/actuator/health` 200；`ruoyi-ui` 目录 `npm run dev '--' '--host' '127.0.0.1'` → `http://127.0.0.1:5174/ruoyi/` 200、经 5174 代理的 `/dev-api/captchaImage` 200；仓库根目录同命令 → `http://127.0.0.1:5173/` 200，两个前端只监听 127.0.0.1。验证后三个进程已关停，复核 8080/5173/5174 空闲、MySQL 3306 未动；日志在 `.codex-run/startup-check/`（已忽略）。
+- **发现并修正**：Windows PowerShell 5.1 调用 npm.cmd 会吞掉未加引号的 `--`，把 `npm run dev -- --host 127.0.0.1` 变成 `vite 127.0.0.1`（把 IP 当根目录，页面全 404）；改为 `npm run dev '--' '--host' '127.0.0.1'`（bash 等价）已实测通过，同步修正 `README.md`、`docs/course-design-guide.md`、`CONTRIBUTING.md` 的启动命令并加 PowerShell 注意事项。只写 `npm run dev` 也可以，但 Vite 配置默认监听所有网卡。
+- 未改代码/业务与数据，未提交、未推送。
+
+## 2026-12-25 晚：AI 助手「/」预设对话与快捷检索
+
+- 用户 m05926 希望 AI 助手多一点预设对话：用 `/` 先显示一部分，输入关键字再出现相关项；没有预设到的输入仍按原本方式发送。本轮只改 `ruoyi-ui` 前端，未改后端接口、数据库结构或既有 AI 调用链；开始时未提交，`HEAD` 仍为 `19a60a5`；随后已按要求提交并推送（见文末「提交到 Fork」）。
+- **新增**：`ruoyi-ui/src/views/openlims/utils/aiPresets.js` 内置 29 条预设、6 个分类（推荐、设备借用、耗材库存、故障维修、操作与安全、我的申请）与 6 条推荐；`filterSlashPresets` 支持标题、提示词、分类、描述与英文关键词的大小写/空白不敏感筛选，空关键词返回推荐。`AiCopilotPanel.vue` 增加 `/` 触发浮层、分类页签、列表滚动与空态、键盘导航（`↑/↓`、`Tab`/`Shift+Tab`、`Enter`、`Esc`）、页脚「预设对话」与欢迎区「浏览 29 个预设对话」入口；0 条匹配时 `Enter` 按普通消息发送，已有普通草稿时不会点按钮清空。同步补齐暗色主题下浅色背景 token 的局部覆盖、44px 触控高度、对比度与 ARIA（`combobox`、`listbox`/`option`、`aria-activedescendant`）。
+- **验证**：`.codex-run/acceptance/presets/unit.mjs` **29/29 PASS**；真实 MySQL 后端 + 真实 DeepSeek 的 `browser-acceptance.mjs` **44 passed / 0 failed**（`/` 6 条推荐、分类与 7 条故障维修滚动、关键词 `耗材`/`低库存`/`LIPO`、0 命中原文发送 `/低库存zzz`、键盘/点击/页脚/欢迎区入口、刷新持久化、明暗切换、375px 无横向溢出、触控 ≥44px、对比度浅色 5.54/深色 10.54、0 项不达标、无 console/runtime error、2 次真实 AI 流式请求 HTTP 200）；截图 `.codex-run/ui-review/ui-presets/preset-*.png`，日志与报告在 `.codex-run/acceptance/presets/`。
+- **构建与检查**：`ruoyi-ui npm run build:prod` 退出码 0（`.codex-run/presets-ui-build.log`）；根 `npm run check` 与 `git diff --check` 通过（`.codex-run/presets-root-check.log`）；`impeccable detect` 退出码 0，仅 3 条旧样式 warning（`side-tab` 两条、`bounce-easing` 一条，均非本轮新增），输出 `.codex-run/ui-review/ui-presets/impeccable-detect.json`。
+- **环境与收尾**：验收期间临时把 `sys_account.captchaEnabled` 置为 `false`，收尾已在数据库恢复 `true`；重启后端（PID 27092）后复验 `/captchaImage` 返回 `captchaEnabled=true`、32 位 uuid 与验证码图片。本轮产生的 5 个 AI 测试会话、8 条消息、7 条工具调用与 8 条知识库命中已清理（清理前相关表备份在 `.codex-run/cleanup-backup/ai-before-preset-cleanup-20261225.sql`），AI 会话/消息/工具调用/知识库命中回到 13/26/10/17；未改动人工验收留下的 `TEST-SKY-20261225-01`、`TEST-SKY-CONS-20261225` 等记录。已停止本任务启动的后端、Vite 与 headless Edge，复核 8080/5174/9222 空闲；MySQL 3306 保持运行；经审阅后已提交并推送（见文末「提交到 Fork」）。

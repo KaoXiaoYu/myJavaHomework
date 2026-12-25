@@ -16,7 +16,6 @@ import {
   Trophy,
   UserRound,
   Wallet,
-  Wrench,
 } from '@lucide/vue'
 import { computed, inject, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -64,7 +63,6 @@ const navigation = computed(() => {
   if (isMember.value)
     items.push(
       { to: '/points', label: '积分榜', icon: Trophy },
-      { to: '/equipment', label: '设备与耗材', icon: Wrench },
       { to: '/fund', label: '实验室基金', icon: Wallet },
       { to: '/competitions', label: '比赛管理', icon: Medal },
     )

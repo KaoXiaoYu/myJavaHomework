@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import PortalShell from '../components/PortalShell.vue'
 import { getNotificationMascot } from '../services/notificationMascots'
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../services/authApi'
+import { resolvePortalTarget } from '../services/ruoyiNavigation'
 
 const router = useRouter()
 const inbox = ref({ unreadCount: 0, messages: [] })
@@ -51,7 +52,9 @@ async function openMessage(message) {
       inbox.value = await markNotificationRead(message.id)
       window.dispatchEvent(new CustomEvent('openlims:notifications-updated'))
     }
-    if (message.targetPath) await router.push(message.targetPath)
+    const target = resolvePortalTarget(message.targetPath)
+    if (target?.href) window.location.assign(target.href)
+    else if (target?.to) await router.push(target.to)
   } catch (error) {
     errorMessage.value = error.message
   } finally {

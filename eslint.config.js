@@ -7,13 +7,10 @@ export default [
   {
     ignores: [
       '.codex-run/**',
-      '.openai/**',
       '.ruoyi-probe/**',
       '.upstream/**',
-      'backend/**',
       'dist/**',
       'node_modules/**',
-      'promo/**',
       'public/**',
       'ruoyi-ui/**',
     ],

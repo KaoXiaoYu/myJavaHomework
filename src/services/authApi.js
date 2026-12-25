@@ -214,9 +214,6 @@ export function replaceProjectCover(projectId, cover) {
 export function listCompetitions() {
   return apiRequest('/api/v1/competitions')
 }
-export function getOwnCompetitionCountdown() {
-  return apiRequest('/api/v1/competitions/countdown')
-}
 export function getCompetition(id) {
   return apiRequest(`/api/v1/competitions/${id}`)
 }

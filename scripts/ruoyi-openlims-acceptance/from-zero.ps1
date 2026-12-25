@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Rebuilds a disposable MySQL database named openlims_from_zero_acceptance
-  (or an allowed _acceptance suffix), imports the stock RuoYi/quartz SQL and
+  (or an allowed _acceptance suffix), imports the stock RuoYi SQL and
   the two upgrade SQL files, boots a SEPARATE backend instance on a
   non-production port against that database, waits for health + seed data,
   asserts DB/API state, optionally creates one TEST-ZERO consumable through
@@ -843,7 +843,6 @@ try {
             $db = $script:DbName
             $imports = @(
                 [ordered]@{ tag = 'import-1-ry'; file = 'sql\ry_20261117.sql'; label = 'RuoYi system tables (ry_20261117.sql)' },
-                [ordered]@{ tag = 'import-2-quartz'; file = 'sql\quartz.sql'; label = 'Quartz tables (quartz.sql)' },
                 [ordered]@{ tag = 'import-3-unified-login'; file = 'sql\upgrade\20261225_openlims_unified_login.sql'; label = 'OpenLIMS unified-login upgrade (roles/accounts)' },
                 [ordered]@{ tag = 'import-4-ruoyi-menus'; file = 'sql\upgrade\20261225_openlims_ruoyi_menus.sql'; label = 'OpenLIMS RuoYi menus + role grants' }
             )
@@ -872,8 +871,8 @@ try {
                 if (-not $ok) { throw ("SQL import failed: " + $imp['file'] + " -> " + (Shorten ($res.ErrorLines -join ' | ') 400)) }
                 Write-Host ("[sql-import] {0} OK ({1} ms, {2} bytes, sha256 {3}...)" -f $imp['file'], $res.ElapsedMs, $bytes, $hash.Substring(0, 12))
             }
-            $script:Evidence['sqlImport'] = [ordered]@{ order = @('sql/ry_20261117.sql', 'sql/quartz.sql', 'sql/upgrade/20261225_openlims_unified_login.sql', 'sql/upgrade/20261225_openlims_ruoyi_menus.sql'); files = @($records); originalFilesModified = $false }
-            $script:PhaseDetail = "4 SQL files imported in order, all exit 0, no ERROR lines; originals untouched"
+            $script:Evidence['sqlImport'] = [ordered]@{ order = @('sql/ry_20261117.sql', 'sql/upgrade/20261225_openlims_unified_login.sql', 'sql/upgrade/20261225_openlims_ruoyi_menus.sql'); files = @($records); originalFilesModified = $false }
+            $script:PhaseDetail = "3 SQL files imported in order, all exit 0, no ERROR lines; originals untouched"
         }
 
         Invoke-Phase 'captcha-config' {

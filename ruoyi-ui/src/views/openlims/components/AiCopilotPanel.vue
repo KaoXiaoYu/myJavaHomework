@@ -113,6 +113,17 @@
                 <el-icon><Right /></el-icon>
               </button>
             </div>
+            <button
+              v-if="canSend"
+              id="ol-welcome-presets"
+              type="button"
+              class="ol-welcome-presets"
+              @click="openPresetPaletteFromButton"
+            >
+              <el-icon><MagicStick /></el-icon>
+              <span>浏览 {{ SLASH_PRESETS.length }} 个预设对话</span>
+              <span class="ol-welcome-presets-key" aria-hidden="true">/</span>
+            </button>
           </div>
 
           <!-- 消息列表 -->
@@ -260,7 +271,7 @@
       </div>
 
       <!-- 输入区 -->
-      <footer class="ol-copilot-foot">
+      <footer ref="footRef" class="ol-copilot-foot">
         <el-alert
           v-if="sendBlockedReason && !streaming"
           class="ol-foot-alert"
@@ -271,6 +282,7 @@
         />
         <div class="ol-composer" :class="{ 'is-disabled': !canSend }">
           <el-input
+            ref="composerInputRef"
             v-model="input"
             type="textarea"
             :autosize="{ minRows: 1, maxRows: 6 }"
@@ -278,10 +290,32 @@
             :placeholder="composerPlaceholder"
             :disabled="!canSend"
             maxlength="4000"
+            container-role="combobox"
+            aria-autocomplete="list"
+            aria-controls="ol-slash-palette"
+            :aria-expanded="slashOpen && canSend ? 'true' : 'false'"
+            :aria-activedescendant="slashActiveDescendant"
+            @input="handleComposerInput"
+            @focus="handleComposerFocus"
             @keydown="onKeydown"
           />
           <div class="ol-composer-actions">
-            <span class="ol-composer-hint">Enter 发送 · Shift + Enter 换行</span>
+            <div class="ol-composer-meta">
+              <button
+                type="button"
+                class="ol-preset-trigger"
+                :disabled="!canSend"
+                aria-controls="ol-slash-palette"
+                :aria-expanded="slashOpen && canSend ? 'true' : 'false'"
+                title="浏览预设对话（也可以直接在输入框中键入 /）"
+                @click="openPresetPaletteFromButton"
+              >
+                <el-icon><ChatLineSquare /></el-icon>
+                <span>预设对话</span>
+                <span class="ol-preset-key" aria-hidden="true">/</span>
+              </button>
+              <span class="ol-composer-hint">Enter 发送 · Shift + Enter 换行</span>
+            </div>
             <div class="ol-composer-btns">
               <el-button v-if="streaming" type="danger" plain icon="VideoPause" @click="stopStreaming">停止生成</el-button>
               <el-button
@@ -296,6 +330,118 @@
             </div>
           </div>
         </div>
+
+        <transition name="ol-slash">
+          <div
+            v-if="slashOpen && canSend && !streaming"
+            id="ol-slash-palette"
+            class="ol-slash-palette"
+            role="dialog"
+            aria-label="预设对话"
+            @keydown.esc.stop.prevent="dismissSlashPalette"
+          >
+            <div class="ol-slash-head">
+              <div class="ol-slash-heading">
+                <span class="ol-slash-badge" aria-hidden="true">/</span>
+                <div class="ol-slash-heading-text">
+                  <strong>预设对话</strong>
+                  <small>选一条直接发送，或输入关键词筛选</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="ol-slash-close"
+                aria-label="关闭预设对话"
+                title="关闭（Esc）"
+                @click="dismissSlashPalette"
+              >
+                <el-icon><Close /></el-icon>
+              </button>
+            </div>
+
+            <div class="ol-slash-cats" role="group" aria-label="预设对话分类">
+              <button
+                v-for="cat in SLASH_PRESET_CATEGORIES"
+                :key="cat.key"
+                type="button"
+                class="ol-slash-cat"
+                :class="{ 'is-active': slashCategory === cat.key }"
+                :aria-pressed="slashCategory === cat.key ? 'true' : 'false'"
+                @click="selectSlashCategory(cat.key)"
+              >
+                <el-icon><component :is="cat.icon" /></el-icon>
+                <span>{{ cat.label }}</span>
+              </button>
+            </div>
+
+            <div ref="slashListRef" class="ol-slash-list" role="listbox" aria-label="预设对话列表">
+              <template v-if="filteredSlashPresets.length">
+                <button
+                  v-for="(preset, index) in filteredSlashPresets"
+                  :id="'ol-slash-option-' + preset.id"
+                  :key="preset.id"
+                  type="button"
+                  role="option"
+                  class="ol-slash-item"
+                  :class="{ 'is-active': index === slashActiveIndex }"
+                  :aria-selected="index === slashActiveIndex ? 'true' : 'false'"
+                  :data-preset-index="index"
+                  tabindex="-1"
+                  @mouseenter="activateSlashPreset(index)"
+                  @mousedown.prevent
+                  @click="applySlashPreset(preset)"
+                >
+                  <span class="ol-slash-item-icon" aria-hidden="true">
+                    <el-icon><component :is="getSlashCategory(preset.category).icon" /></el-icon>
+                  </span>
+                  <span class="ol-slash-item-main">
+                    <span class="ol-slash-item-head">
+                      <span class="ol-slash-item-title">{{ preset.title }}</span>
+                      <span class="ol-slash-item-cat">{{ getSlashCategory(preset.category).label }}</span>
+                    </span>
+                    <span class="ol-slash-item-prompt">{{ preset.prompt }}</span>
+                  </span>
+                  <span class="ol-slash-item-go" aria-hidden="true">
+                    <el-icon><Right /></el-icon>
+                  </span>
+                </button>
+              </template>
+              <div v-else class="ol-slash-empty">
+                <span class="ol-slash-empty-icon" aria-hidden="true">
+                  <el-icon><Search /></el-icon>
+                </span>
+                <strong>没有匹配的预设对话</strong>
+                <p v-if="slashQuery.trim()">
+                  按 Enter 会按原文发送「{{ slashQueryPreview }}」，也可以继续修改关键词或按 Esc 关闭。
+                </p>
+                <p v-else>当前分类下暂无预设，换个分类看看。</p>
+                <button
+                  type="button"
+                  class="ol-slash-empty-action"
+                  @mousedown.prevent
+                  @click="resetSlashFilter"
+                >
+                  清空筛选，查看推荐
+                </button>
+              </div>
+            </div>
+
+            <div class="ol-slash-foot">
+              <div class="ol-slash-foot-hints">
+                <template v-if="filteredSlashPresets.length">
+                  <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+                  <span><kbd>Enter</kbd>发送</span>
+                  <span><kbd>Esc</kbd>关闭</span>
+                </template>
+                <template v-else>
+                  <span><kbd>Enter</kbd>按原文发送</span>
+                  <span><kbd>Esc</kbd>关闭</span>
+                </template>
+              </div>
+              <span class="ol-slash-count">{{ slashCountLabel }}</span>
+            </div>
+          </div>
+        </transition>
       </footer>
     </template>
   </div>
@@ -320,6 +466,12 @@ import {
   summarizeToolArgs
 } from '../utils/dict'
 import { createMarkdownRenderer } from '../utils/markdown'
+import {
+  filterSlashPresets,
+  getSlashCategory,
+  SLASH_PRESET_CATEGORIES,
+  SLASH_PRESETS
+} from '../utils/aiPresets'
 
 const props = defineProps({
   /** 受控会话 ID（AI 助手页使用）；为空时按业务上下文自动绑定（抽屉使用） */
@@ -390,6 +542,13 @@ const fatalError = ref('')
 const historyError = ref('')
 
 const bodyRef = ref(null)
+const footRef = ref(null)
+const composerInputRef = ref(null)
+const slashListRef = ref(null)
+const slashOpen = ref(false)
+const slashQuery = ref('')
+const slashCategory = ref('all')
+const slashActiveIndex = ref(0)
 const expandedTools = reactive({})
 const expandedRefs = reactive({})
 
@@ -397,6 +556,9 @@ let abortController = null
 let stickToBottom = true
 let uidSeq = 0
 let startedAt = 0
+// 用户按 Esc / 关闭按钮收起面板后，仅聚焦输入框不应立刻重新弹出；
+// 下一次输入或主动点击「预设对话」时再恢复。
+let slashFocusDismissed = false
 
 const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${++uidSeq}`
 const renderAssistantMarkdown = createMarkdownRenderer()
@@ -435,6 +597,31 @@ const quickPromptList = computed(() => {
   return DEFAULT_PROMPTS[displayBusinessType.value] || DEFAULT_PROMPTS.GENERAL
 })
 
+const filteredSlashPresets = computed(() =>
+  filterSlashPresets({ query: slashQuery.value, category: slashCategory.value })
+)
+
+const slashActiveDescendant = computed(() => {
+  if (!slashOpen.value) return undefined
+  const list = filteredSlashPresets.value
+  if (!list.length) return undefined
+  const preset = list[Math.max(0, Math.min(slashActiveIndex.value, list.length - 1))]
+  return preset ? `ol-slash-option-${preset.id}` : undefined
+})
+
+const slashQueryPreview = computed(() => {
+  const raw = input.value.trim()
+  return raw.length > 26 ? `${raw.slice(0, 26)}…` : raw
+})
+
+const slashCountLabel = computed(() => {
+  const count = filteredSlashPresets.value.length
+  if (!count) return '0 条匹配'
+  const keyword = slashQuery.value.trim().replace(/^\/+/, '').trim()
+  if (slashCategory.value === 'all' && !keyword) return `推荐 ${count} / 共 ${SLASH_PRESETS.length} 条`
+  return `显示 ${count} / 共 ${SLASH_PRESETS.length} 条`
+})
+
 const canSend = computed(() => {
   if (permissionDenied.value || fatalError.value || streaming.value) return false
   if (!llmModels.value.length) return false
@@ -452,7 +639,7 @@ const sendBlockedReason = computed(() => {
 const composerPlaceholder = computed(() => {
   if (!llmModels.value.length) return '暂无可用模型，无法发送'
   if (conversationLoading.value) return '正在准备会话…'
-  return '描述你的问题，例如：现在哪些设备可以借？'
+  return '输入问题，或键入 / 浏览预设对话…'
 })
 
 /* ------------------------------ 工具函数 ------------------------------ */
@@ -658,9 +845,166 @@ async function init() {
 }
 
 /* ------------------------------ 发送 / 流式 ------------------------------ */
+/* ------------------------------ 预设对话 ------------------------------ */
+function focusComposerInput() {
+  nextTick(() => {
+    const instance = composerInputRef.value
+    if (instance && typeof instance.focus === 'function') instance.focus()
+  })
+}
+
+function scrollSlashActiveIntoView() {
+  const list = slashListRef.value
+  if (!list) return
+  const active = list.querySelector('.ol-slash-item.is-active')
+  if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ block: 'nearest' })
+}
+
+function closeSlashPalette() {
+  slashOpen.value = false
+  slashQuery.value = ''
+  slashCategory.value = 'all'
+  slashActiveIndex.value = 0
+}
+
+function dismissSlashPalette() {
+  slashFocusDismissed = true
+  closeSlashPalette()
+  focusComposerInput()
+}
+
+function syncSlashFromInput(value) {
+  if (streaming.value || !canSend.value) {
+    closeSlashPalette()
+    return
+  }
+  const raw = String(value === undefined || value === null ? '' : value)
+  const match = /^\s*\/([\s\S]*)$/.exec(raw)
+  if (!match) {
+    closeSlashPalette()
+    return
+  }
+  slashOpen.value = true
+  slashQuery.value = match[1]
+  slashActiveIndex.value = filteredSlashPresets.value.length ? 0 : -1
+}
+
+function handleComposerInput(value) {
+  slashFocusDismissed = false
+  syncSlashFromInput(value)
+}
+
+function handleComposerFocus() {
+  if (slashFocusDismissed) return
+  if (!canSend.value || streaming.value || slashOpen.value) return
+  if (/^\s*\//.test(input.value)) syncSlashFromInput(input.value)
+}
+
+function openPresetPaletteFromButton() {
+  if (!canSend.value || streaming.value) return
+  slashFocusDismissed = false
+  if (slashOpen.value) {
+    focusComposerInput()
+    return
+  }
+  if (!/^\s*\//.test(input.value) && input.value.trim()) {
+    ElMessage.info('请先清空输入框，或直接输入 / 选择预设对话')
+    focusComposerInput()
+    return
+  }
+  if (!/^\s*\//.test(input.value)) input.value = '/'
+  slashCategory.value = 'all'
+  syncSlashFromInput(input.value)
+  focusComposerInput()
+  nextTick(() => {
+    if (slashListRef.value) slashListRef.value.scrollTop = 0
+  })
+}
+
+function selectSlashCategory(key) {
+  slashFocusDismissed = false
+  slashCategory.value = getSlashCategory(key).key
+  slashActiveIndex.value = 0
+  focusComposerInput()
+  nextTick(() => {
+    if (slashListRef.value) slashListRef.value.scrollTop = 0
+  })
+}
+
+function activateSlashPreset(index) {
+  if (slashOpen.value && index >= 0 && index < filteredSlashPresets.value.length) slashActiveIndex.value = index
+}
+
+function moveSlashActive(delta) {
+  const list = filteredSlashPresets.value
+  if (!list.length) return
+  const current = slashActiveIndex.value
+  const next = current < 0 ? (delta > 0 ? 0 : list.length - 1) : (current + delta + list.length) % list.length
+  slashActiveIndex.value = next
+  nextTick(scrollSlashActiveIntoView)
+}
+
+function applySlashPreset(preset) {
+  if (!preset || !canSend.value || streaming.value) return
+  closeSlashPalette()
+  sendMessage(preset.prompt)
+}
+
+function resetSlashFilter() {
+  slashCategory.value = 'all'
+  slashQuery.value = ''
+  if (/^\s*\//.test(input.value)) input.value = '/'
+  slashOpen.value = true
+  slashActiveIndex.value = 0
+  focusComposerInput()
+}
+
+function handleDocumentPointerDown(event) {
+  if (!slashOpen.value) return
+  const foot = footRef.value
+  if (foot && event.target instanceof Node && foot.contains(event.target)) return
+  closeSlashPalette()
+}
+
 function onKeydown(e) {
-  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
   if (e.isComposing || e.keyCode === 229) return
+  if (slashOpen.value) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!filteredSlashPresets.value.length) return
+      e.preventDefault()
+      moveSlashActive(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      dismissSlashPalette()
+      return
+    }
+    if (e.key === 'Tab') {
+      // Tab 正常进入面板内的分类与预设按钮；Shift+Tab 离开输入区时收起面板
+      if (e.shiftKey) closeSlashPalette()
+      return
+    }
+    if (e.key === 'Enter' && e.shiftKey) {
+      closeSlashPalette()
+      return
+    }
+    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      if (streaming.value || !canSend.value) return
+      if (filteredSlashPresets.value.length) {
+        const preset = filteredSlashPresets.value[slashActiveIndex.value] || filteredSlashPresets.value[0]
+        if (preset) {
+          applySlashPreset(preset)
+          return
+        }
+      }
+      sendMessage()
+      return
+    }
+    return
+  }
+  if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault()
   if (!streaming.value && canSend.value) sendMessage()
 }
@@ -684,6 +1028,7 @@ async function sendMessage(text) {
     return
   }
 
+  closeSlashPalette()
   input.value = ''
   stickToBottom = true
   startedAt = Date.now()
@@ -872,6 +1217,12 @@ function retryMessage(index) {
 }
 
 /* ------------------------------ 监听 ------------------------------ */
+watch(filteredSlashPresets, (list) => {
+  if (!slashOpen.value) return
+  slashActiveIndex.value = list.length ? 0 : -1
+  nextTick(scrollSlashActiveIntoView)
+})
+
 watch(
   () => props.sessionId,
   async (id) => {
@@ -912,9 +1263,13 @@ watch(
   }
 )
 
-onMounted(init)
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
+  init()
+})
 
 onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
   if (abortController) {
     try {
       abortController.abort()
@@ -1106,7 +1461,7 @@ onBeforeUnmount(() => {
   margin: 0;
   max-width: 520px;
   line-height: 1.7;
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
   font-size: 13px;
 }
 
@@ -1117,7 +1472,7 @@ onBeforeUnmount(() => {
   gap: 8px 14px;
   margin: 16px 0 22px;
   font-size: 12px;
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
 }
 
 .ol-welcome-feats span {
@@ -1176,6 +1531,59 @@ onBeforeUnmount(() => {
 .ol-quick-prompt:focus-visible .el-icon {
   color: var(--el-color-primary);
   transform: translateX(2px);
+}
+
+.ol-welcome-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-top: 14px;
+  padding: 8px 14px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s, box-shadow 0.2s;
+}
+
+.ol-welcome-presets .el-icon {
+  color: var(--el-color-primary);
+  font-size: 14px;
+}
+
+.ol-welcome-presets:hover {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  box-shadow: 0 2px 10px var(--el-color-primary-light-8);
+}
+
+.ol-welcome-presets:focus-visible {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.ol-welcome-presets-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 /* ---------- 消息气泡 ---------- */
@@ -1815,6 +2223,7 @@ onBeforeUnmount(() => {
 
 /* ---------- 输入区 ---------- */
 .ol-copilot-foot {
+  position: relative;
   flex-shrink: 0;
   padding: 10px 16px 12px;
   border-top: 1px solid var(--el-border-color-lighter);
@@ -1867,15 +2276,533 @@ onBeforeUnmount(() => {
   margin-top: 6px;
 }
 
+.ol-composer-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.ol-preset-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 8px 4px 7px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.18s, background-color 0.18s, color 0.18s;
+}
+
+.ol-preset-trigger .el-icon {
+  color: var(--el-color-primary);
+  font-size: 13px;
+}
+
+.ol-preset-trigger:hover {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+}
+
+.ol-preset-trigger:focus-visible {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.ol-preset-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ol-preset-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 5px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .ol-composer-hint {
   font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  color: var(--el-text-color-regular);
 }
 
 .ol-composer-btns {
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+/* ---------- 「/」预设对话面板 ---------- */
+.ol-slash-enter-active,
+.ol-slash-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.ol-slash-enter-from,
+.ol-slash-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.ol-slash-palette {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(100% + 2px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, 60vh);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 14px;
+  background: var(--el-bg-color-overlay);
+  color: var(--el-text-color-primary);
+  box-shadow: var(--el-box-shadow-light);
+  overflow: hidden;
+}
+
+.ol-slash-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 13px 14px 10px;
+}
+
+.ol-slash-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ol-slash-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 10px;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ol-slash-heading-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ol-slash-heading-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-heading-text small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+}
+
+.ol-slash-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  transition: background-color 0.16s, color 0.16s;
+}
+
+.ol-slash-close:hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-close:focus-visible {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
+.ol-slash-cats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 0 14px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ol-slash-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.ol-slash-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s, background-color 0.16s, color 0.16s;
+}
+
+.ol-slash-cat .el-icon {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+
+.ol-slash-cat:hover {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-cat.is-active {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
+.ol-slash-cat.is-active .el-icon {
+  color: var(--el-color-primary);
+}
+
+.ol-slash-cat:focus-visible {
+  border-color: var(--el-color-primary);
+  color: var(--el-text-color-primary);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+}
+
+.ol-slash-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  align-content: start;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ol-slash-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s, background-color 0.16s, box-shadow 0.16s;
+}
+
+.ol-slash-item:hover {
+  border-color: var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+}
+
+.ol-slash-item.is-active {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  box-shadow: inset 0 0 0 1px var(--el-color-primary-light-8);
+}
+
+.ol-slash-item:focus-visible {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
+}
+
+.ol-slash-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--el-fill-color-light);
+  color: var(--el-color-primary);
+}
+
+.ol-slash-item.is-active .ol-slash-item-icon {
+  background: var(--el-bg-color);
+}
+
+.ol-slash-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.ol-slash-item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.ol-slash-item-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-item-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.ol-slash-item-prompt {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+
+.ol-slash-item-go {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex-shrink: 0;
+  color: var(--el-color-primary);
+  opacity: 0;
+  transform: translateX(-2px);
+  transition: opacity 0.16s, transform 0.16s;
+}
+
+.ol-slash-item:hover .ol-slash-item-go,
+.ol-slash-item.is-active .ol-slash-item-go,
+.ol-slash-item:focus-visible .ol-slash-item-go {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.ol-slash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  grid-column: 1 / -1;
+  padding: 22px 16px 20px;
+  border: 1px dashed var(--el-border-color-light);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+  text-align: center;
+}
+
+.ol-slash-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+}
+
+.ol-slash-empty strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-empty p {
+  max-width: 360px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--el-text-color-regular);
+  overflow-wrap: anywhere;
+}
+
+.ol-slash-empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.16s, color 0.16s, background-color 0.16s;
+}
+
+.ol-slash-empty-action:hover {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-text-color-primary);
+}
+
+.ol-slash-empty-action:focus-visible {
+  border-color: var(--el-color-primary);
+  color: var(--el-text-color-primary);
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.ol-slash-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  flex-shrink: 0;
+  padding: 8px 14px 9px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+}
+
+.ol-slash-foot-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 11px;
+  min-width: 0;
+}
+
+.ol-slash-foot-hints span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.ol-slash-foot kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.ol-slash-count {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 若依的 dark 主题会动态生成偏亮的 primary-light-* 混色，本面板的选中/悬停
+ * 表面若继续使用 light-9 作为底色，白色文字会落在浅底上。这里只针对本面板的
+ * 深色交互态改用深色强调底，保持标题、提示与图标的可读性。
+ */
+html.dark .ol-preset-trigger:hover,
+html.dark .ol-preset-trigger:focus-visible,
+html.dark .ol-slash-cat.is-active,
+html.dark .ol-slash-item.is-active,
+html.dark .ol-slash-item:focus-visible,
+html.dark .ol-slash-empty-action:hover {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--primary-bg, #18212b);
+  color: var(--el-text-color-primary);
+}
+
+html.dark .ol-preset-trigger:hover .el-icon,
+html.dark .ol-preset-trigger:focus-visible .el-icon,
+html.dark .ol-slash-cat.is-active .el-icon,
+html.dark .ol-slash-item.is-active .ol-slash-item-go,
+html.dark .ol-slash-item:focus-visible .ol-slash-item-go {
+  color: var(--el-color-primary-light-3);
+}
+
+html.dark .ol-slash-badge {
+  border-color: var(--el-color-primary-light-7);
+  background: var(--primary-bg, #18212b);
+  color: var(--el-color-primary-light-5);
+}
+
+html.dark .ol-slash-item.is-active .ol-slash-item-icon {
+  background: var(--el-bg-color);
+  color: var(--el-color-primary-light-3);
 }
 
 /* ---------- 动画 ---------- */
@@ -1930,7 +2857,16 @@ onBeforeUnmount(() => {
   .ol-quick-prompt,
   .ol-quick-prompt .el-icon,
   .ol-tool-chevron,
-  .ol-refs-chevron {
+  .ol-refs-chevron,
+  .ol-slash-enter-active,
+  .ol-slash-leave-active,
+  .ol-slash-item,
+  .ol-slash-item-go,
+  .ol-slash-cat,
+  .ol-slash-close,
+  .ol-preset-trigger,
+  .ol-welcome-presets,
+  .ol-slash-empty-action {
     transition: none;
   }
 }
@@ -1953,6 +2889,43 @@ onBeforeUnmount(() => {
   }
   .ol-copilot-foot {
     padding: 8px 10px 10px;
+  }
+  .ol-slash-palette {
+    left: 10px;
+    right: 10px;
+    max-height: min(440px, 62vh);
+  }
+  .ol-slash-head {
+    padding: 12px 12px 8px;
+  }
+  .ol-slash-close {
+    width: 44px;
+    height: 44px;
+  }
+  .ol-slash-cats {
+    padding: 0 12px 8px;
+  }
+  .ol-slash-cat {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .ol-slash-list {
+    padding: 0 10px 10px;
+  }
+  .ol-slash-item {
+    padding: 11px 12px;
+  }
+  .ol-slash-foot {
+    padding: 8px 12px 10px;
+  }
+  .ol-preset-trigger {
+    min-height: 44px;
+  }
+  .ol-welcome-presets {
+    min-height: 44px;
+  }
+  .ol-slash-empty-action {
+    min-height: 44px;
   }
   .ol-msg-avatar {
     width: 30px;

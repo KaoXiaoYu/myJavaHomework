@@ -11,6 +11,7 @@ import {
 import { useDismissibleLayer } from '../composables/useDismissibleLayer'
 import NotificationMascot from './NotificationMascot.vue'
 import { getNotificationMascot } from '../services/notificationMascots'
+import { resolvePortalTarget } from '../services/ruoyiNavigation'
 
 const router = useRouter()
 const route = useRoute()
@@ -166,7 +167,9 @@ async function openMessage(message) {
   if (!message.read) inbox.value = await markNotificationRead(message.id)
   window.dispatchEvent(new CustomEvent('openlims:notifications-updated'))
   open.value = false
-  if (message.targetPath) router.push(message.targetPath)
+  const target = resolvePortalTarget(message.targetPath)
+  if (target?.href) window.location.assign(target.href)
+  else if (target?.to) router.push(target.to)
 }
 
 async function readAll() {

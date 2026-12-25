@@ -11,7 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * 旧 OpenLIMS 业务层测试专用启动类。
  *
  * <p>测试只加载 {@code cn.openlims.platform} 下的原有业务组件，不引入 RuoYi 的系统模块
- * （Redis、Quartz、MyBatis 等），从而保证 150 余项既有接口/事务测试保持原语义。</p>
+ * （Redis、MyBatis 等），从而保证既有接口/事务测试保持原语义。</p>
  */
 @SpringBootApplication
 @EnableScheduling

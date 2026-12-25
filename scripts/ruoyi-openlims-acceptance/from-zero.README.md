@@ -1,6 +1,6 @@
 # OpenLIMS 从零启动可重复验收
 
-`from-zero.ps1` 用**一个可重复执行的命令**证明：在只有空 MySQL 实例、原始初始化 SQL 和已构建 jar 的前提下，OpenLIMS 能从零建库、迁移、启动并通过真实 HTTP 接口完成基本业务闭环；全程不触碰主验收环境（8080 后端 / 5174 Vite / 3306 MySQL / `openlims_course`）。
+`from-zero.ps1` 用**一个可重复执行的命令**证明：在只有空 MySQL 实例、原始初始化 SQL 和已构建 jar 的前提下，OpenLIMS 能从零建库、迁移、启动并通过真实 HTTP 接口完成基本业务闭环；全程不触碰主验收环境（8080 后端 / 3306 MySQL / `openlims_course`；Vite 无需运行）。
 
 ## 一键重复运行
 
@@ -31,7 +31,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ruoyi-openlims
 
 1. **纯校验**（不产生任何副作用）：强校验库名与端口；拒绝主库/系统库及保留端口。
 2. **建库**：先只对白名单验收库 `DROP DATABASE IF EXISTS`，再 `CREATE DATABASE ... utf8mb4 COLLATE utf8mb4_unicode_ci`。
-3. **导入 SQL**（原文件不改，只读）：依次 `sql/ry_20261117.sql`、`sql/quartz.sql`、`sql/upgrade/20261225_openlims_unified_login.sql`、`sql/upgrade/20261225_openlims_ruoyi_menus.sql`，逐文件记录退出码/输出长度/哈希前缀；校验无 ERROR 行且原文件哈希未变。前两个是若依系统表 + 定时任务表；后两个是统一登录账号/角色授权与若依侧 OpenLIMS 菜单（从零库必需，否则管理端菜单和教师账号缺失）。SQL 由 `mysql -h 127.0.0.1 -P 3306 -D <验收库>` 执行，原文件中的 `USE`/库名不会指向主库；OpenLIMS 业务表不在 SQL 里，而由 Flyway 启动时迁移。
+3. **导入 SQL**（原文件不改，只读）：依次 `sql/ry_20261117.sql`、`sql/upgrade/20261225_openlims_unified_login.sql`、`sql/upgrade/20261225_openlims_ruoyi_menus.sql`，逐文件记录退出码/输出长度/哈希前缀；校验无 ERROR 行且原文件哈希未变。第一份是精简后的若依系统表；后两份是统一登录账号/角色授权与若依侧 OpenLIMS 菜单（从零库必需，否则管理端菜单和教师账号缺失）。SQL 由 `mysql -h 127.0.0.1 -P 3306 -D <验收库>` 执行，原文件中的 `USE`/库名不会指向主库；OpenLIMS 业务表不在 SQL 里，而由 Flyway 启动时迁移。
 4. **关闭验收库图形验证码**：仅 `UPDATE <验收库>.sys_config SET config_value='false' WHERE config_key='sys.account.captchaEnabled'` 并复核 `affectedRows=1`，以便脚本可直接调用 `/login`（主库该值不会被本脚本写入）。脚本不读取验证码图片、不 OCR。
 5. **独立启动**：`java -jar ruoyi-admin/target/ruoyi-admin.jar --server.port=<Port> --spring.profiles.active=mysql --openlims.database.url=<验收库 JDBC> --logging.config=<证据目录 logback-console.xml> --spring.devtools.restart.enabled=false`，`Start-Process` 后台、输出重定向到证据目录 `logs/backend-console.out.log` / `.err.log`。日志走证据目录私有 logback：不写共享 `E:\home\ruoyi\logs`，每条带时间戳，且**有界**（启动/等待期间超过 `-MaxLogBytes` 即中止；停止后日志句柄释放、文件可读/删除）。记录 `pid.txt`、JVM 启动命令行、端口归属。
 6. **等待就绪**：每 `HealthPollIntervalMs` 轮询 `GET http://127.0.0.1:<Port>/actuator/health`，并要求日志出现 `Started RuoYiApplication`、Flyway 跑完、种子数据就绪；记录 health UP / Started 日志 / seed ready 三个毫秒级耗时。超时默认 90 s。
@@ -42,14 +42,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ruoyi-openlims
 
 ## 实测结果（2026-12-25）
 
-主环境 8080/5174/3306 与 `openlims_course` 全程运行且未被停止/写入。两次**连续**完整通过（第二次在同名库、同端口上再次从零重建）：
+主环境 8080/3306 与 `openlims_course` 全程运行且未被停止/写入（脚本只要求 8080 在监听，不要求 5174 Vite）。清理前两次**连续**完整通过（第二次在同名库、同端口上再次从零重建），Fork 清理后再次通过：
 
 | 运行目录（`.codex-run/acceptance/from-zero/`） | 结果 | 健康 UP | Started 日志 | seed 就绪 | 总耗时 |
 | --- | --- | --- | --- | --- | --- |
 | `run-20261225-165309` | PASS 45/45 | 45.6 s（17 次轮询） | 43.1 s（日志 39.483 s） | 46.7 s | 89.0 s |
 | `run-20261225-165458` | PASS 45/45 | 45.5 s（17 次轮询） | 43.0 s（日志 41.07 s） | 46.5 s | 83.4 s |
+| `run-20261225-193322`（清理后） | PASS 44/44 | 28.7 s（11 次轮询） | 27.4 s（日志 25.892 s） | 29.8 s | 64.3 s |
 
-自动生成耗材编码分别为 `CON-20261225-4BEA24`、`CON-20261225-B629A5`；两轮均确认结束后无 18080 监听、无验收库残留、无临时 java 进程。从零冷启动的 Started 日志约 **39–41 s**（空库 + 4 个 SQL + 首次 Flyway 29 行），比主环境热启动的 ~24–28 s 慢，因此默认等待上限设为 90 s；在较慢机器上可传 `-StartupTimeoutSec 120`。
+自动生成耗材编码分别为 `CON-20261225-4BEA24`、`CON-20261225-B629A5`、`CON-20261225-21850E`；各轮均确认结束后无 18080 监听、无验收库残留、无临时 java 进程。清理后脚本同步移除已下线模块相关检查，共 44 项；导入 **3 份 SQL**（`sql/ry_20261117.sql` + 两份 20261225 升级脚本），空库冷启动 Started 日志本轮 **25.9 s**（首次清理前约 39–41 s；受机器负载影响），默认等待上限保持 90 s；在较慢机器上可传 `-StartupTimeoutSec 120`。
 
 早期失败尝试（保留在证据目录，均已修复脚本，不是产品缺陷）：`run-20261225-164405`（验证码校验 SQL 在 `only_full_group_by` 下报错）、`run-20261225-164448`（启动成功，但报告的路径/类型问题导致脚本自身报错）、`run-20261225-164641`（从零启动成功，但脚本把交换令牌响应的真实外层结构假设成 `{code:200}`）、`run-20261225-164930`（OpenLIMS `/api/v1/**` 实际是裸 `{data:...}` 包装无 `code` 字段 + 日志中良性 `TokenService` ERROR 未分类）。修复后 165309/165458 连续 PASS。164641 目录内曾出现的临时令牌片段已在证据中脱敏为 `<REDACTED_TEMP_TOKEN>`（该令牌属已删除临时库的账号且不完整，主库不可用；脚本现已保证不再把原始登录/交换响应写入错误信息或证据）。
 
@@ -58,7 +59,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ruoyi-openlims
 - **无需 Redis**：`application.yml` 中的 Redis 配置未被本次新实例依赖；空库下实例健康启动、Flyway/种子完成、全部接口通过。若未来引入强制 Redis 依赖，此脚本会失败，应届时在部署文档中显式列为前置。
 - **日志噪声（非致命）**：每次携带 OpenLIMS 访问令牌请求 `/api/v1/**`，若依的 JWT 过滤器也会解析同一 `Authorization` 头并记录一条 `ERROR c.r.f.web.service.TokenService - ... JWT signature does not match locally computed signature`（每轮 8 条），随后 OpenLIMS 鉴权成功、接口均 HTTP 200。脚本按已知签名单独计数（`knownBenignTokenServiceSignatureCount`），任何其他 ERROR/FATAL 仍判失败。建议后续在若依 JWT 过滤器中跳过 `/api/v1/**` 或降低该日志级别；本次未改生产代码。
 - **主库 `sys.account.captchaEnabled` 由主验收流程并发控制**：本次核对窗口内读到过 `false`（16:58:11）与 `true`（17:00:02），说明主环境正在被其它验收流程操作。从零脚本的验证码 UPDATE 只作用于所选验收库，对主库仅做 SELECT 快照，不会写主库；主库该值仅作观察记录，不参与断言。
-- **统一登录与菜单 SQL 是从零必需前置**：仅导入 `ry_20261117.sql` + `quartz.sql` 不足以得到教师账号授权与 OpenLIMS 菜单；脚本已显式纳入 `sql/upgrade/20261225_openlims_unified_login.sql`、`sql/upgrade/20261225_openlims_ruoyi_menus.sql` 并校验原始文件未改动。部署到新环境时必须一并执行这两份升级脚本。
+- **统一登录与菜单 SQL 是从零必需前置**：仅导入 `ry_20261117.sql` 不足以得到教师账号授权与 OpenLIMS 菜单；脚本已显式纳入 `sql/upgrade/20261225_openlims_unified_login.sql`、`sql/upgrade/20261225_openlims_ruoyi_menus.sql` 并校验原始文件未改动。部署到新环境时必须一并执行这两份升级脚本。
 - 真实模型调用不在本脚本内（不产生 DeepSeek 费用）。它只验证 `/api/v1/ai/models` 显示 DeepSeek 已配置且默认启用；真实 3 次调用请用同目录 `real-ai-smoke.mjs`（Lead 维护，默认指向主环境 8080，需教师凭据与根私有配置；本脚本未调用、未修改它）。
 
 ## 证据目录

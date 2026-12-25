@@ -12,18 +12,27 @@
 ## 本地开发
 
 ```bash
+# 旧门户（公开页面与未迁移模块，端口 5173）
 npm ci
 npm run dev
 ```
 
-另开终端启动后端：
+另开终端启动后端（JDK 21+ / Maven；默认 MySQL profile，私有配置见 README）：
 
 ```bash
-cd backend
-./mvnw spring-boot:run
+mvn -pl ruoyi-admin -am package -DskipTests
+java -jar ruoyi-admin/target/ruoyi-admin.jar
 ```
 
-需要 Node.js 22.13+ 和 Java 21。详细步骤及演示账号见 [`README.md`](README.md#快速开始)。
+若依管理端与业务页面在 `ruoyi-ui/`：
+
+```bash
+cd ruoyi-ui
+npm ci
+npm run dev '--' '--host' '127.0.0.1'
+```
+
+需要 Node.js 22.13+ 和 Java 21。详细步骤及演示账号见 [`README.md`](README.md#快速开始mysql-8-课程演示)；数据库初始化不要把真实密钥写入模板或 Git。
 
 ## 分支与提交
 
@@ -46,18 +55,11 @@ cd backend
 
 ```bash
 npm run check
-cd backend && ./mvnw test
+mvn -pl ruoyi-openlims -am test
+cd ruoyi-ui && npm run build:prod
 ```
 
-如修改了部署脚本，再运行：
-
-```bash
-bash -n deploy/scripts/backup.sh
-bash -n deploy/scripts/bootstrap-ubuntu.sh
-bash -n deploy/scripts/deploy.sh
-```
-
-涉及界面时沿用 `config/appearance.json` 与 `design-system/openlims/`；在真实前后端上检查 375/768/1024/1440 明暗截图、四套外观、键盘焦点、44px 控件与减少动态，截图不进入 Git。涉及权限时至少覆盖允许与拒绝两条路径。
+涉及界面时沿用 `config/appearance.json` 与 `design-system/openlims/`；在真实前后端上检查 375/768/1024/1440 明暗截图、键盘焦点、44px 控件与减少动态，截图不进入 Git。涉及权限时至少覆盖允许与拒绝两条路径。真实 MySQL 验证与并发/审计边界见 [课程指南](docs/course-design-guide.md) 与 [迁移说明](docs/ruoyi-migration/README.md)。
 
 ## 文档与开发日志
 
@@ -70,7 +72,8 @@ bash -n deploy/scripts/deploy.sh
 - [ ] 变更范围清晰，没有夹带无关修改。
 - [ ] 没有提交秘密、真实数据或生成产物。
 - [ ] 前端 `npm run check` 通过。
-- [ ] 后端 `./mvnw test` 通过，或说明未运行原因。
+- [ ] 后端 `mvn -pl ruoyi-openlims -am test` 通过，或说明未运行原因。
+- [ ] 若依管理端 `cd ruoyi-ui && npm run build:prod` 通过。
 - [ ] 新增行为有相应测试或明确的人工验证记录。
 - [ ] 数据库变化使用新的 Flyway 迁移。
 - [ ] README、模块文档与 DEVLOG 已同步。

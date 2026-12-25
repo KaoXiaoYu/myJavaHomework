@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
 @Service
 public class EquipmentService {
 
+    private static final String EQUIPMENT_CENTER_PATH = "/ruoyi/openlims/equipment";
     private static final ZoneId LAB_TIME_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter NO_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final Set<BorrowStatus> ACTIVE_BORROW_STATUSES =
@@ -291,7 +292,7 @@ public class EquipmentService {
             equipments.save(equipment);
             notifications.send(borrow.getBorrower(), "EQUIPMENT_BORROW", "设备借用申请已通过",
                     "你申请借用的「" + equipment.getName() + "（" + equipment.getAssetCode() + "）」已审批通过，请及时办理领用。",
-                    "/equipment");
+                    EQUIPMENT_CENTER_PATH);
             recordOp("BORROW", borrow.getId(), "APPROVE", "审批通过借用申请 " + borrow.getRequestNo(), operatorName);
         } else {
             if (comment == null) {
@@ -299,7 +300,7 @@ public class EquipmentService {
             }
             borrow.reject(operator, operatorName, comment);
             notifications.send(borrow.getBorrower(), "EQUIPMENT_BORROW", "设备借用申请已驳回",
-                    "你申请借用的「" + equipment.getName() + "」被驳回：" + comment, "/equipment");
+                    "你申请借用的「" + equipment.getName() + "」被驳回：" + comment, EQUIPMENT_CENTER_PATH);
             recordOp("BORROW", borrow.getId(), "REJECT", "驳回借用申请：" + comment, operatorName);
         }
         return toBorrowView(borrows.save(borrow));
@@ -442,7 +443,7 @@ public class EquipmentService {
                 equipments.save(equipment);
             }
             notifications.send(ticket.getReporter(), "EQUIPMENT_MAINTENANCE", "维修工单已确认受理",
-                    "工单 " + ticket.getTicketNo() + "（" + ticket.getTitle() + "）已确认进入维修流程。", "/equipment");
+                    "工单 " + ticket.getTicketNo() + "（" + ticket.getTitle() + "）已确认进入维修流程。", EQUIPMENT_CENTER_PATH);
             recordOp("MAINTENANCE", ticket.getId(), "CONFIRM", "确认受理智能体/待审工单 " + ticket.getTicketNo(), operatorName);
         } else {
             String comment = trimOrNull(request.comment());
@@ -451,7 +452,7 @@ public class EquipmentService {
             }
             ticket.reject(operatorName, comment);
             notifications.send(ticket.getReporter(), "EQUIPMENT_MAINTENANCE", "维修工单已驳回",
-                    "工单 " + ticket.getTicketNo() + " 被驳回：" + comment, "/equipment");
+                    "工单 " + ticket.getTicketNo() + " 被驳回：" + comment, EQUIPMENT_CENTER_PATH);
             recordOp("MAINTENANCE", ticket.getId(), "REJECT", "驳回工单：" + comment, operatorName);
         }
         return toMaintenanceView(tickets.save(ticket));
@@ -520,7 +521,7 @@ public class EquipmentService {
             equipments.save(equipment);
         }
         notifications.send(ticket.getReporter(), "EQUIPMENT_MAINTENANCE", "维修工单已验收关闭",
-                "设备「" + equipment.getName() + "」维修工单 " + ticket.getTicketNo() + " 已验收关闭并恢复可用。", "/equipment");
+                "设备「" + equipment.getName() + "」维修工单 " + ticket.getTicketNo() + " 已验收关闭并恢复可用。", EQUIPMENT_CENTER_PATH);
         recordOp("MAINTENANCE", ticket.getId(), "CLOSE", "验收关闭工单 " + ticket.getTicketNo(), displayName(operator));
         return toMaintenanceView(ticket);
     }

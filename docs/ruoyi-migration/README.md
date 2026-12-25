@@ -1,13 +1,13 @@
 # OpenLIMS 若依架构迁移说明（阶段二）
 
-> 更新：2026-12-25。本文件记录**第一阶段（若依多模块骨架）**与**第二阶段（MySQL 8、统一登录、业务页面迁入）**的实际落地状态，以本文件与根 [README](../../README.md) 为准；目录内 `api-inventory.md`、`frontend-integration.md`、`frontend-ruoyi-vue3.md`、`ruoyi-reference-analysis.md` 是施工前盘点/方案，保留作历史依据。**截至本文件更新，工作区改动尚未提交、尚未推送 GitHub。**
+> 更新：2026-12-25。本文件记录**第一阶段（若依多模块骨架）**、**第二阶段（MySQL 8、统一登录、业务页面迁入）**与**第三阶段（Fork 冗余清理）**的实际落地状态，以本文件与根 [README](../../README.md) 为准。历史盘点/方案文档已随旧后端与未使用模块一并移除；原始过程保留在本地 `DEVLOG.md` 中。**清理轮改动与 AI 助手预设增强已提交并推送到 Fork [`ehhentai/myJavaHomework`](https://github.com/ehhentai/myJavaHomework) 的 `main` 分支，尚未合并到上游。**
 
 ## 1. 当前形态
 
 ```text
                          ┌─ 若依后台统一入口（ruoyi-ui/，Vue 3.5 + Element Plus）
                          │   http://127.0.0.1:5174/ruoyi/
-                         │   ├─ 系统管理 / 系统监控 / 系统工具（RuoYi 原生）
+                         │   ├─ 系统管理 / 日志与服务器监控（RuoYi 原生）
                          │   └─ 实验室开放平台（自定义菜单 2000–2003）
                          │       ├─ 设备与耗材   /ruoyi/openlims/equipment
                          │       ├─ AI 助手      /ruoyi/openlims/assistant
@@ -20,13 +20,13 @@
                          │        │ 前端自动 POST /api/v1/auth/ruoyi-exchange 换取
                          │        │
                          └─ 旧门户（根目录 src/，Vue 3）── http://127.0.0.1:5173 ── /api/v1/**
-                              保留全部原有业务页面与 /admin 旧后台
+                              保留公开展示、成员、任务、招新等原有页面与 /admin 旧后台
 ```
 
-- **后端**：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动；`ruoyi-openlims` 承载原业务；`ruoyi-framework/system/quartz/generator/common` 为若依基础设施），Java 21、Spring Boot 4.1.2、Maven。原 36 个 Controller、235 个 `/api/v1/**` 接口与全部旧业务域保持不删减。
-- **若依管理端**：`ruoyi-ui/`（RuoYi-Vue3 3.9.3），Vite `base` 为 `/ruoyi/`、开发端口 5174；既有系统/监控/工具页面，加三个 OpenLIMS 业务页面。页面本体用 Vue 3 + Element Plus 重写后放入若依路由，不改旧门户源码。
-- **旧门户**：根目录 `src/` 不动原有页面；`/admin` 还有其他未迁移模块的旧管理页，设备/AI 的新旧页面在过渡期并存。
-- **旧 `backend/`**：保留作对照与回滚，不推荐启动。
+- **后端**：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动；`ruoyi-openlims` 承载原业务；`ruoyi-framework/system/common` 为若依基础设施），Java 21、Spring Boot 4.1.2、Maven。原 36 个 Controller、235 个 `/api/v1/**` 接口与全部旧业务域保持。
+- **若依管理端**：`ruoyi-ui/`（RuoYi-Vue3 3.9.3），Vite `base` 为 `/ruoyi/`、开发端口 5174；保留系统管理、日志与服务器监控、三个 OpenLIMS 业务页面，以及重新设计的 OpenLIMS 工作台首页。
+- **旧门户**：根目录 `src/` 保留公开展示、成员、任务、招新、消息等页面；旧设备页与旧 AI 管理页已移除，统一进入若依管理端。
+- **已移除的冗余**：旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator`、旧 `deploy/`、旧 Docker/CI、Swagger、Druid 监控页、`promo/`、`.vscode` C++ 配置、`.cph/`、`.openai/`、`code.bin`、`pelican.html` 等。若依定时任务改由原业务 `@Scheduled` 承担，代码生成与 Quartz 管理不再提供。
 
 ## 2. 统一登录、令牌交换与权限
 
@@ -49,10 +49,10 @@
 
 - 课程演示库为独立 **MySQL 8.0.45 数据库 `openlims_course`**，不是实验室既有库。连接串、账号密码、JWT 密钥与演示初始密码在 `config/openlims-private.yml`（模板 `config/openlims-private.example.yml`，私有文件已 git 忽略，禁止提交）。
 - 默认 profile 为 `mysql`（`application.yml` 的 `SPRING_PROFILES_ACTIVE` 默认值；`application-mysql.yml` 指向私有配置）。当前课程模式不依赖 Redis 服务。
-- 初始化顺序：`sql/ry_20261117.sql` → `sql/quartz.sql` → `sql/upgrade/20261225_openlims_unified_login.sql` → `sql/upgrade/20261225_openlims_ruoyi_menus.sql`；旧库若还带“若依官网”菜单再执行 `sql/upgrade/20261225_hide_ruoyi_website_menu.sql`。
+- 初始化顺序：`sql/ry_20261117.sql` → `sql/upgrade/20261225_openlims_unified_login.sql` → `sql/upgrade/20261225_openlims_ruoyi_menus.sql`；旧库若还带“若依官网”菜单再执行 `sql/upgrade/20261225_hide_ruoyi_website_menu.sql`，并执行 `sql/upgrade/20261225_drop_unused_ruoyi.sql` 清理已下线的 Quartz/代码生成/Druid 菜单、演示公告与冗余表。
 - 首次启动后端由 Flyway 处理 OpenLIMS 业务迁移：`baseline-on-migrate: true`、`baseline-version: 0`，随后执行 `db/migration` 的 `V1`–`V25`（含 `7.1`、`7.1.1`、`7.1.2`，共 28 个脚本），随后由 JPA 校验映射；Hibernate `ddl-auto: none`，不会偷偷改表。本轮实际库 `flyway_schema_history` 共 29 条（基线 0 + 28 个业务迁移），全部 `success=1`；`openlims_course` 共 99 张表。
 - 原 H2 本地 profile（`application-local.yml`，文件库 `./data/openlims-ruoyi`）与 H2 兼容函数/日期方言适配仍保留作无 MySQL 的备选；**本轮不把 H2 结果当作 MySQL 迁移已通过的依据**，课程交付以 MySQL 8 实测为准。
-- 启动与账号说明见根 [README](../../README.md)；本轮没有改任何已应用的历史业务迁移脚本，也没有改 `sql/ry_*.sql` 的官方初始化内容（仅新增 `sql/upgrade/` 增量脚本）。
+- 启动与账号说明见根 [README](../../README.md)；本轮没有改任何已应用的历史业务迁移脚本。基础 `sql/ry_20261117.sql` 已去除 Quartz/代码生成表、相关菜单与演示公告，旧库通过 `sql/upgrade/20261225_drop_unused_ruoyi.sql` 幂等补齐；H2 以新增 `V5__drop_unused_ruoyi.sql` 对齐，不改写已应用的 `V1`–`V4`。
 
 ## 4. 迁入若依的业务页面
 
@@ -94,22 +94,25 @@
 - **本轮新发现、尚未修复（已写入课程指南第 8 节与 DB 报告）**：真实 MySQL 并发下借用/工单状态机可重复执行（重复 CHECKOUT/RETURN/START/RESOLVE/CLOSE、RESOLVE 双扣耗材、借用中报修归还后状态错位）；旧业务方法级权限拒绝返回 HTTP 200 + body `code=403`，与 `/api/v1/admin/**` 的 HTTP 403 不一致。`sys_oper_log=0` 是因为旧业务未使用 `@Log`，设备域审计在 `equipment_operation_logs`（且新增耗材无操作日志/库存流水）。**不要把本模块表述为并发安全或已统一 HTTP 403。**
 - **测试数据**：`TEST-SKY-*`（人工验收）、`TEST-ACC-*`（RBAC/DB/知识库验收）、`TEST-KB-*` 会话、`CON-20261225-*` 自动编码耗材与 RBAC/DB 新增记录均按测试数据辨识，详见各报告与 `DEVLOG.md`；本轮未在未备份的库上盲目清理。
 
+### 5.2 Fork 冗余清理后复验（2026-12-25 晚间）
+
+- **清理范围**：旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator`、Swagger、Druid 监控页、旧 `deploy/`/Dockerfile/CI、`promo/` 等个人与旧构建残留、旧门户重复设备/AI 页和旧菜单/路由；旧门户入口与站内消息改为跳转若依对应页面；新增若依首页工作台与清理升级 SQL（`sql/upgrade/20261225_drop_unused_ruoyi.sql`、H2 `V5__drop_unused_ruoyi.sql`）。
+- **回归**：后端 `mvn -pl ruoyi-openlims -am test` **171 项通过**，`mvn -pl ruoyi-admin -am package -DskipTests`、根 `npm run check`、`ruoyi-ui npm run build:prod` 均退出码 0；主库备份后应用清理升级：99→84 张表、菜单 88→70、旧公告 3→0，旧模块表/菜单 0 残留；全新库 + 升级脚本在临时库及 `from-zero.ps1` 中均验证，清理后从零验收 **44/44 PASS**（`run-20261225-193322`，3 份 SQL、Flyway 29 行、设备 8/耗材 8/知识库 12 篇 51 段/技能 3）。
+- **AI 助手预设对话增强（2026-12-25 晚）**：新增 29 条预设 / 6 个分类与 `/` 浮层、关键词过滤，仅改 `ruoyi-ui` 前端；单元 29/29、真实 MySQL 后端与真实 DeepSeek 的浏览器验收 **44/44**（2 次真实流式请求、明暗与移动 0 项对比度不达标、无 console error）；`ruoyi-ui npm run build:prod`、根 `npm run check` 通过；本轮仍未 `git add/commit/push`。
+- **边界**：清理完成时未重跑完整 E2E 与真实 DeepSeek 调用，沿用 5.1 的清理前证据；其后新增预设对话时已用真实后端与真实 DeepSeek 重跑 2 次流式请求及 44/44 浏览器检查，但不替代此前的 RBAC/DB/知识库全量验收。清理后的接口认证、菜单、从零启动、后端测试、前端与旧门户构建已复验。
+
 ## 6. 已知限制与下一步
 
 1. **不是全站迁移完成**：招新、任务、悬赏、项目、竞赛、积分、基金、讨论、站内消息、个人主页等旧门户页面与旧 `/admin` 管理页仍保留原实现；E2E 已验证的是“管理后台 + 设备/耗材 + AI 助手/平台”的课程核心链路。
-2. **生产部署未闭环**：Caddy/Docker 的 `/ruoyi/` 静态托管、`/prod-api/` 去前缀反代、独立 Redis 缓存模式、正式 HTTPS/备份/密钥托管、MySQL 8 生产备份恢复尚未在本轮实机演练；不能把本地课程演示配置当生产上线方案。旧生产手册描述的是 `backend/`。
+2. **生产部署未闭环**：旧 Docker/Caddy 部署与 CI 工作流已随旧后端一并移除；独立的 `/ruoyi/` 静态托管、`/prod-api/` 反代、Redis 缓存模式、HTTPS、备份恢复与密钥托管仍需另行配置和演练，不能把本地课程演示配置当生产上线方案。
 3. **AI 真实调用范围**：本机已配置真实 DeepSeek Key 并完成 16/16 实测（普通 SSE 对话、只读 `query_equipment_status` 工具调用、知识库词项降级召回问答）；未配置 DashScope 向量 Key，RAG 未走真实向量嵌入；“真实模型创建工单/借用申请”等写库工具仍以本地 Mock 全链路验证为准，尚未用真实模型现场建单；限流、计费、其它厂商和多模型工具调用稳定性未覆盖。更换机器/Key 后需按[课程指南](../course-design-guide.md)第 3 节重新配置并复验。未配聊天 Key 时界面会明确显示“尚未配置 API Key”。
 4. **技术栈与课程参考评分项存在差异**：实际为 Java 21 / Spring Boot 4.1.2 / MyBatis 4.1.0 + JPA / Vue 3 + Element Plus / MySQL 8 + JSON 向量（`embedding_json`），而不是 Boot 3/JDK 17/Vue2/ElementUI 或 MySQL + pgvector；这是沿用本仓库当前依赖与原有 AI 实现的结果，若课程硬性要求旧技术栈或 pgvector，需要先与教师确认，不能谎称已完成。
-5. **双入口过渡**：若依后台统一登录已做令牌交换与角色映射，但旧门户登录密码体系仍独立，其他业务管理页尚未迁入；后续可按“设备与耗材 → AI → 其余模块”逐步迁，并补生产路由。
+5. **双入口过渡**：若依后台统一登录已做令牌交换与角色映射，但旧门户登录密码体系仍独立，其余业务管理页仍在旧门户；后续可按模块继续迁入，并补生产路由。
 6. **测试产物与本地运行态**：`.codex-run/`、`data/`、`target/`、`node_modules/` 均为本地产物，不进入 Git；本轮启动的后端/Vite/headless Edge 在收尾时关闭（见 `DEVLOG.md`）。
-7. **未提交**：当前 `HEAD` 仍为 `296bd31`，阶段一的大量改动处于暂存区，本轮改动位于工作区；3 个 Vue 页面、1 个菜单 SQL、验收脚本/测试与根目录 `pelican.html` 等仍未跟踪。按用户要求不急着推送；提交前应审阅 `git status` / `git diff --cached` / `git diff` 并重跑验证。
+7. **提交状态**：阶段一/二成果已由仓库所有者提交；本轮冗余清理与 AI 助手预设增强已按用户要求提交并推送到 Fork `ehhentai/myJavaHomework` 的 `main` 分支，尚未合并到上游 `KaoXiaoYu/myJavaHomework`。后续改动仍应先审阅 `git status` / `git diff` 并重跑验证。
 
 ## 7. 关联文档
 
 - [根 README 的本地启动与演示账号](../../README.md)
 - [课程设计运行与答辩指南](../course-design-guide.md)
-- [接口盘点（235 个既有接口）](api-inventory.md)
-- [旧门户与 RuoYi 前端接入分析（阶段一方案）](frontend-integration.md)
-- [RuoYi-Vue3 管理端接入方案（阶段一方案）](frontend-ruoyi-vue3.md)
-- [若依参考实现分析（阶段一）](ruoyi-reference-analysis.md)
 - [开发日志](../../DEVLOG.md)
