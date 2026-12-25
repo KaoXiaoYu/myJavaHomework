@@ -9,7 +9,7 @@
 - 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator` 等冗余已在 Fork 清理中删除（已提交并推送）。
 - 角色与认证：若依 `sys_user`（`admin` / `teacher` / `core` / `member`，演示密码 `admin123`）登录后，通过 `/api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 业务令牌；业务角色映射为 `TEACHER` / `CORE_STUDENT` / `MEMBER`。旧门户密码体系仍未合并。
 - 尚未实现：其余旧业务模块迁入若依、生产环境反向代理/HTTPS/Redis 缓存与备份演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
-- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已提交（本地 `7331e0c`、`19a60a5`）；此后 Fork 清理与 AI 助手预设对话增强已完成，并已提交推送到 Fork `ehhentai/myJavaHomework` 的 `main` 分支（见本日志末尾）。[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
+- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已提交（本地 `7331e0c`、`19a60a5`）；此后 Fork 清理与 AI 助手预设对话增强已完成，并已提交推送到 Fork `ehhentai/myJavaHomework` 的 `main` 分支（功能提交 `7a408c1`，见本日志末尾）。[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
 
 ## 使用说明补充
 
@@ -1987,3 +1987,9 @@
 - **验证**：`.codex-run/acceptance/presets/unit.mjs` **29/29 PASS**；真实 MySQL 后端 + 真实 DeepSeek 的 `browser-acceptance.mjs` **44 passed / 0 failed**（`/` 6 条推荐、分类与 7 条故障维修滚动、关键词 `耗材`/`低库存`/`LIPO`、0 命中原文发送 `/低库存zzz`、键盘/点击/页脚/欢迎区入口、刷新持久化、明暗切换、375px 无横向溢出、触控 ≥44px、对比度浅色 5.54/深色 10.54、0 项不达标、无 console/runtime error、2 次真实 AI 流式请求 HTTP 200）；截图 `.codex-run/ui-review/ui-presets/preset-*.png`，日志与报告在 `.codex-run/acceptance/presets/`。
 - **构建与检查**：`ruoyi-ui npm run build:prod` 退出码 0（`.codex-run/presets-ui-build.log`）；根 `npm run check` 与 `git diff --check` 通过（`.codex-run/presets-root-check.log`）；`impeccable detect` 退出码 0，仅 3 条旧样式 warning（`side-tab` 两条、`bounce-easing` 一条，均非本轮新增），输出 `.codex-run/ui-review/ui-presets/impeccable-detect.json`。
 - **环境与收尾**：验收期间临时把 `sys_account.captchaEnabled` 置为 `false`，收尾已在数据库恢复 `true`；重启后端（PID 27092）后复验 `/captchaImage` 返回 `captchaEnabled=true`、32 位 uuid 与验证码图片。本轮产生的 5 个 AI 测试会话、8 条消息、7 条工具调用与 8 条知识库命中已清理（清理前相关表备份在 `.codex-run/cleanup-backup/ai-before-preset-cleanup-20261225.sql`），AI 会话/消息/工具调用/知识库命中回到 13/26/10/17；未改动人工验收留下的 `TEST-SKY-20261225-01`、`TEST-SKY-CONS-20261225` 等记录。已停止本任务启动的后端、Vite 与 headless Edge，复核 8080/5174/9222 空闲；MySQL 3306 保持运行；经审阅后已提交并推送（见文末「提交到 Fork」）。
+
+## 2026-12-25 晚：提交到 Fork
+
+- 用户 m06705 要求将本轮改动提交到个人 Fork。工作区 535 个条目（492 删除、39 修改、4 新增）全部纳入提交 `7a408c1`（`feat: clean up fork and add AI assistant presets`；`git diff --cached --shortstat`：535 files changed, 1911 insertions(+), 70467 deletions(-)），包含 Fork 清理、清理后验证记录、AI 助手预设增强与对应文档状态更新。
+- 提交前新增远程 `fork` → `https://github.com/ehhentai/myJavaHomework.git`；本地 `main` 原先跟踪 `origin/main`（上游），现已改为跟踪 `fork/main`。推送前 Fork `main` 为 `19a60a5`，快进推送 `19a60a5..7a408c1` 成功；`git ls-remote fork refs/heads/main` 与本地 `HEAD` 同为 `7a408c1`，未 force push。本次 DEVLOG 补记随后作为独立文档提交继续推送到 Fork `main`。
+- 验证：提交前代码/文档已通过 `mvn -pl ruoyi-openlims -am test`（171/171）、`npm run check`、`ruoyi-ui npm run build:prod`、`git diff --check` 与 Prettier；本次日志补记只改 `DEVLOG.md`，提交前重跑 Prettier 与 `git diff --check`。未合并到上游，也未部署上线。
