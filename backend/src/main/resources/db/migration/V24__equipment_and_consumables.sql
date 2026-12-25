@@ -1,0 +1,128 @@
+-- Laboratory equipment ledger, borrowing workflow, maintenance tickets, consumable inventory, and operation audit logs.
+CREATE TABLE IF NOT EXISTS lab_equipments (
+    id BINARY(16) NOT NULL,
+    asset_code VARCHAR(64) NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    model VARCHAR(120) NULL,
+    category VARCHAR(32) NOT NULL,
+    location VARCHAR(160) NOT NULL,
+    custodian_name VARCHAR(80) NULL,
+    status VARCHAR(32) NOT NULL,
+    purchase_date DATE NULL,
+    warranty_until DATE NULL,
+    manual_hint VARCHAR(240) NULL,
+    specs TEXT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_lab_equipment_asset_code UNIQUE (asset_code),
+    INDEX idx_lab_equipment_status (status),
+    INDEX idx_lab_equipment_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS equipment_borrow_requests (
+    id BINARY(16) NOT NULL,
+    request_no VARCHAR(40) NOT NULL,
+    equipment_id BINARY(16) NOT NULL,
+    borrower_account_id BINARY(16) NOT NULL,
+    borrower_name VARCHAR(80) NOT NULL,
+    purpose VARCHAR(500) NOT NULL,
+    expected_return_date DATE NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    approver_account_id BINARY(16) NULL,
+    approver_name VARCHAR(80) NULL,
+    review_comment VARCHAR(500) NULL,
+    reviewed_at DATETIME(6) NULL,
+    checked_out_at DATETIME(6) NULL,
+    returned_at DATETIME(6) NULL,
+    return_condition VARCHAR(32) NULL,
+    return_note VARCHAR(500) NULL,
+    created_by_agent BIT(1) NOT NULL DEFAULT b'0',
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_borrow_request_no UNIQUE (request_no),
+    CONSTRAINT fk_borrow_equipment FOREIGN KEY (equipment_id) REFERENCES lab_equipments(id),
+    CONSTRAINT fk_borrow_borrower FOREIGN KEY (borrower_account_id) REFERENCES accounts(id),
+    CONSTRAINT fk_borrow_approver FOREIGN KEY (approver_account_id) REFERENCES accounts(id),
+    INDEX idx_borrow_status (status),
+    INDEX idx_borrow_borrower (borrower_account_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS equipment_maintenance_tickets (
+    id BINARY(16) NOT NULL,
+    ticket_no VARCHAR(40) NOT NULL,
+    equipment_id BINARY(16) NOT NULL,
+    reporter_account_id BINARY(16) NOT NULL,
+    reporter_name VARCHAR(80) NOT NULL,
+    title VARCHAR(180) NOT NULL,
+    fault_description TEXT NOT NULL,
+    urgency VARCHAR(32) NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    ai_diagnosis TEXT NULL,
+    created_by_agent BIT(1) NOT NULL DEFAULT b'0',
+    assignee_account_id BINARY(16) NULL,
+    assignee_name VARCHAR(80) NULL,
+    resolution_note TEXT NULL,
+    reviewed_by_name VARCHAR(80) NULL,
+    reviewed_at DATETIME(6) NULL,
+    resolved_at DATETIME(6) NULL,
+    closed_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_maintenance_ticket_no UNIQUE (ticket_no),
+    CONSTRAINT fk_ticket_equipment FOREIGN KEY (equipment_id) REFERENCES lab_equipments(id),
+    CONSTRAINT fk_ticket_reporter FOREIGN KEY (reporter_account_id) REFERENCES accounts(id),
+    CONSTRAINT fk_ticket_assignee FOREIGN KEY (assignee_account_id) REFERENCES accounts(id),
+    INDEX idx_ticket_status (status),
+    INDEX idx_ticket_equipment (equipment_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lab_consumables (
+    id BINARY(16) NOT NULL,
+    item_code VARCHAR(64) NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    specification VARCHAR(160) NULL,
+    category VARCHAR(64) NOT NULL,
+    unit VARCHAR(32) NOT NULL,
+    quantity INT NOT NULL DEFAULT 0,
+    safety_stock INT NOT NULL DEFAULT 5,
+    location VARCHAR(160) NOT NULL,
+    notes VARCHAR(500) NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_lab_consumable_code UNIQUE (item_code),
+    INDEX idx_lab_consumable_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS consumable_stock_logs (
+    id BINARY(16) NOT NULL,
+    consumable_id BINARY(16) NOT NULL,
+    log_type VARCHAR(32) NOT NULL,
+    delta_quantity INT NOT NULL,
+    balance_after INT NOT NULL,
+    related_ticket_id BINARY(16) NULL,
+    reason VARCHAR(500) NOT NULL,
+    operator_account_id BINARY(16) NULL,
+    operator_name VARCHAR(80) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_stock_log_consumable FOREIGN KEY (consumable_id) REFERENCES lab_consumables(id),
+    CONSTRAINT fk_stock_log_ticket FOREIGN KEY (related_ticket_id) REFERENCES equipment_maintenance_tickets(id),
+    CONSTRAINT fk_stock_log_operator FOREIGN KEY (operator_account_id) REFERENCES accounts(id),
+    INDEX idx_stock_log_consumable (consumable_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS equipment_operation_logs (
+    id BINARY(16) NOT NULL,
+    target_type VARCHAR(32) NOT NULL,
+    target_id BINARY(16) NOT NULL,
+    action VARCHAR(64) NOT NULL,
+    detail VARCHAR(500) NOT NULL,
+    operator_name VARCHAR(80) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_equip_op_target (target_type, target_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 const legacyTokenKey = 'openlims_access_token'
 
 export const authState = reactive({
@@ -443,7 +443,7 @@ export function toggleDiscussionReplyLike(replyId) {
   return apiRequest(`/api/v1/discussions/replies/${replyId}/like`, { method: 'PATCH' })
 }
 
-async function apiRequest(path, options = {}) {
+export async function apiRequest(path, options = {}) {
   const headers = { Accept: 'application/json' }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   const useAuthentication = options.authenticated !== false
@@ -474,7 +474,7 @@ async function apiRequest(path, options = {}) {
   return payload?.data ?? null
 }
 
-async function formRequest(path, options) {
+export async function formRequest(path, options) {
   let response
   try {
     response = await fetchWithRefresh(`${apiBaseUrl}${path}`, {

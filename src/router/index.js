@@ -98,6 +98,12 @@ const routes = [
     meta: { roles: ['TEACHER', 'CORE_STUDENT', 'MEMBER'] },
   },
   {
+    path: '/equipment',
+    name: 'equipment',
+    component: () => import('../views/EquipmentHubView.vue'),
+    meta: { roles: ['TEACHER', 'CORE_STUDENT', 'MEMBER'] },
+  },
+  {
     path: '/competitions',
     name: 'competitions',
     component: () => import('../views/CompetitionsView.vue'),
@@ -171,6 +177,7 @@ const routes = [
         component: () => import('../views/AdminAchievementsView.vue'),
       },
       { path: 'homepage', name: 'admin-homepage', component: () => import('../views/AdminHomepageView.vue') },
+      { path: 'ai', name: 'admin-ai', component: () => import('../views/AdminAiPlatformView.vue') },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/' },

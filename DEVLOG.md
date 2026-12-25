@@ -1862,3 +1862,11 @@
 - 前端修复：`authApi.js` 用 `sessionEpoch` 与 `usedToken` 修复登出/刷新竞态及并发 401 重复刷新，`formRequest` 401 清理会话；`AuthView.vue` 校验站内 `redirect` 路径；`router/index.js` 401 失效后直跳登录；`useUnsavedGuard.js` 移除硬编码 `query.type` 改为显式 `shouldConfirmUpdate`，任务管理三视图归一化分类比较并补充提交中防切类卸载保护；`AdminOnboardingTaskView.vue` 记录原始子任务正文避免只读展开误触未保存弹窗；`ProfileTodayPanel.vue` 重试时恢复 `loading`；`ProfileView.vue` 向 `PointsHeatmap` 传入 `serverDate`。
 - 验证：新增 `LogicFixesRegressionTests`（6 项）及 `RecruitmentFormValidatorTests` 绑定单测（1 项），修复 `TaskApiTests` 写死的 2026-10 过期日期；完整后端 Maven 测试 146 项全部通过（0 失败/错误/跳过，使用 Microsoft JDK 21）；前端 `npm run check`（ESLint、Prettier、Vite 构建）与 `git diff --check` 全部通过。未修改数据库迁移、未启动临时 MySQL 或后台服务、未推送远端。
 - 待办：确认是否提交并推送本轮修复至远端；模块化招新表单第 2/3 批（接入 `RecruitmentService` 动态提交与前端编辑器）及 `V11`—`V23` 生产前 MySQL 演练仍待推进。
+
+## 2026-12-25：课程设计升级改造（设备借用维修 + AI 智能体三件套）
+
+- 隔离策略：新建 `course-design` 分支与 `homework` 远端（`KaoXiaoYu/myJavaHomework`），保持实验室主仓 `YESlab-UAVtech/OpenLIMS` 纯净，同时保留 OpenLIMS 全部原有功能零破坏。
+- 新增 4 大实验室设备业务模块（迁移 `V24__equipment_and_consumables.sql`）：设备台账、借用申请与审批（悲观锁防超借、异常归还自动转报修）、维修工单（含智能体代建 `PENDING_REVIEW` 二次确认审批留痕、修复领用耗材自动扣减库存）、耗材库存与出入库流水及统计报表与 CSV 导出；新增 RBAC 权限 `EQUIPMENT_ACCESS` / `EQUIPMENT_MANAGE` / `AI_USE` / `AI_MANAGE` 与演示种子数据（8 台设备、8 种耗材、典型借用与维修工单）。
+- 新增独立 AI 智能体子系统（`cn.openlims.platform.ai`，迁移 `V25__ai_agent_platform.sql`）：预置 DeepSeek（`deepseek-chat`）与通义千问 DashScope（`qwen-plus` / `text-embedding-v3`）配置模板（Key 走环境变量或页面动态配置）；预置 12 份实验室知识库文档（`kb-seed/*.md`），支持 `.md/.txt/.docx/.pdf` 上传即解析入库、单文档启停开关、相似度命中测试与引用溯源；`skills/` 目录自建 3 份领域 SOP 技能并支持 `activate_skill` 按需加载；注册 6 个真实读写业务库的工具与多轮工具调用循环、SSE 流式对话与降级兜底、AI 调用监控看板。
+- 新增前端页面与嵌入式融合：`/equipment`（设备/借用/维修/耗材/报表）与 `/admin/ai`（模型/知识库/技能/监控），在业务页面嵌入绑定 `(businessType, businessId)` 的 `AiCopilotDrawer` 抽屉；更新 `.env.example`、`compose.yaml`（新增可选 `pgvector` 服务）及 `docs/course-design-guide.md`。
+- 验证：新增 `EquipmentApiTests`（2 项）与 `AiPlatformApiTests`（2 项，覆盖 DeepSeek/千问预置、12 份知识库召回与单文档下线立即失效、文档上传解析、技能激活与工具真实写库）；后端完整 Maven 测试 150 项全部通过（0 失败/错误/跳过，Microsoft JDK 21）；前端 `npm run check`（ESLint、Prettier、Vite 构建）与 `git diff --check` 全部通过。未修改 `V1`—`V23` 历史迁移、未启动临时 MySQL 或后台常驻进程。

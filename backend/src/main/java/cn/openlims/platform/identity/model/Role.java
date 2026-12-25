@@ -12,7 +12,9 @@ public enum Role {
             Permission.DISCUSSION_ACCESS,
             Permission.NOTIFICATION_VIEW,
             Permission.QUIZ_PARTICIPATE,
-            Permission.QUESTION_WRITE
+            Permission.QUESTION_WRITE,
+            Permission.EQUIPMENT_ACCESS,
+            Permission.AI_USE
     )),
     VISITOR(EnumSet.of(
             Permission.RECRUITMENT_SELF_EDIT,
@@ -47,6 +49,10 @@ public enum Role {
                 Permission.TASK_MANAGE,
                 Permission.ACHIEVEMENT_MANAGE,
                 Permission.CONTENT_MANAGE,
+                Permission.EQUIPMENT_MANAGE,
+                Permission.AI_MANAGE,
+                Permission.EQUIPMENT_ACCESS,
+                Permission.AI_USE,
                 Permission.PROFILE_SELF_EDIT,
                 Permission.DISCUSSION_ACCESS,
                 Permission.NOTIFICATION_VIEW,

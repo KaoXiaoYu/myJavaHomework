@@ -59,6 +59,8 @@ services:
       OPENLIMS_MEMBERS_DIRECTORY: /var/lib/openlims/uploads/members
       OPENLIMS_RECRUITMENT_DIRECTORY: /var/lib/openlims/uploads/recruitment
       OPENLIMS_HOMEPAGE_MODELS_DIRECTORY: /var/lib/openlims/uploads/homepage-models
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
       JAVA_TOOL_OPTIONS: -Xms96m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:MaxDirectMemorySize=64m -Xss512k -XX:+UseSerialGC
       TZ: Asia/Shanghai
     volumes:
@@ -100,6 +102,21 @@ services:
       - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    networks: [backend]
+
+  pgvector:
+    image: pgvector/pgvector:pg15
+    profiles: ['ai-pgvector']
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: embedding
+      POSTGRES_USER: ${OPENLIMS_PGVECTOR_USER:-root}
+      POSTGRES_PASSWORD: ${OPENLIMS_PGVECTOR_PASSWORD:-root}
+    ports:
+      - '35432:5432'
+    volumes:
+      - ${OPENLIMS_DATA_ROOT:-/srv/openlims/data}/pgvector:/var/lib/postgresql/data
+    logging: *default-logging
     networks: [backend]
 
 networks:

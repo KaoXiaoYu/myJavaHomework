@@ -4,6 +4,7 @@ import ThemeToggle from './ThemeToggle.vue'
 import NotificationCenter from './NotificationCenter.vue'
 import {
   BadgePlus,
+  Bot,
   ChevronRight,
   ClipboardCheck,
   FolderKanban,
@@ -22,6 +23,7 @@ import {
   ShieldCheck,
   UserRound,
   UsersRound,
+  Wrench,
   X,
 } from '@lucide/vue'
 import { computed, provide, reactive, ref, watch } from 'vue'
@@ -41,9 +43,11 @@ const modules = [
   { to: '/admin/tasks', label: '任务管理', icon: ClipboardCheck },
   { to: '/admin/achievements', label: '成果管理', icon: Newspaper },
   { to: '/admin/homepage', label: '主页编辑', icon: LayoutTemplate },
+  { to: '/admin/ai', label: 'AI 智能体', icon: Bot },
 ]
 const shortcuts = [
   { to: '/profile', label: '个人主页', icon: UserRound },
+  { to: '/equipment', label: '设备与耗材', icon: Wrench },
   { to: '/projects', label: '项目团队', icon: FolderKanban },
   { to: '/tasks', label: '我的任务', icon: ListChecks },
   { to: '/bounties', label: '悬赏榜', icon: Gift },
