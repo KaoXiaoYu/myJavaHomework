@@ -48,9 +48,10 @@ jobs:
         id: image
         shell: bash
         run: |
-          namespace="${GITHUB_REPOSITORY,,}"
-          namespace="${namespace%/*}"
-          echo "name=ghcr.io/$namespace/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          repo="${GITHUB_REPOSITORY,,}"
+          suffix="${{ matrix.image }}"
+          suffix="${suffix#openlims-}"
+          echo "name=ghcr.io/$repo-$suffix" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
