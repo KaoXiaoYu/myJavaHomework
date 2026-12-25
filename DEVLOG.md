@@ -9,7 +9,7 @@
 - 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。原 `backend/` 与旧业务模块保留对照。
 - 角色与认证：若依 `sys_user`（`admin` / `teacher` / `core` / `member`，演示密码 `admin123`）登录后，通过 `/api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 业务令牌；业务角色映射为 `TEACHER` / `CORE_STUDENT` / `MEMBER`。旧门户密码体系仍未合并。
 - 尚未实现：其余旧业务模块迁入若依、生产 Caddy/Docker/Redis 部署演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
-- 本轮（2026-12-25 阶段二及真实 DeepSeek Key 接入实测）改动**尚未提交、尚未推送**；`HEAD` 仍为 `296bd31`。详情见 `DEVLOG.md` 末尾 2026-12-25 阶段二与真实 DeepSeek 实测条目、[迁移说明](docs/ruoyi-migration/README.md)。
+- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已在本地提交 `7331e0c`。GitHub 提交状态见本日志末尾，[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
 
 ## 使用说明补充
 
@@ -1951,3 +1951,10 @@
 - **回归与构建**：`mvn -pl ruoyi-openlims -am test` 最终 **171 项，0 失败/0 错误/0 跳过**（`test-final4.log`）；`ruoyi-ui npm run build:prod` 退出码 0（`ui-build-final2.log`）；根 `npm run check` 退出码 0（`root-check-final.log`，`.mjs` 纳入 ESLint；`pelican.html` 加入 `.prettierignore` 保持不变）；`mvn -pl ruoyi-admin -am package -DskipTests` 退出码 0（`package-final.log`）。最终 jar 重启后 `/actuator/health` 200、`/captchaImage` 返回 `captchaEnabled=true`/32 位 uuid/3588 字节图片，库内 `sys_config` 验证码为 `true`。
 - **数据库与测试数据**：验收后只读快照 `ai_kb_documents=12`、`ai_kb_segments=51`、`ai_model_configs=3`、`lab_equipments=36`、`ai_chat_sessions=13`、`equipment_operation_logs=205`、`sys_oper_log=0`、`captchaEnabled=true`。用户人工验收的 `TEST-SKY-20261225-01`、`TEST-SKY-CONS-20261225` 及借用/维修记录原样保留；新增 `TEST-ACC-*`、`TEST-KB-*`、`CON-20261225-*`、`TEST-ACC-RBAC-*` 等均为验收脚本经真实 API 写入的测试数据，各报告/本日志按此辨识；未在未备份的唯一 `openlims_course` 库上批量清理（从零临时库由脚本自行删除）。
 - **收尾**：更新 `README.md`（最终 171 项、Markdown 为 `marked`+`DOMPurify`、证据索引）、`docs/course-design-guide.md`（修复/证据/未修并发与 403 边界）、`docs/ruoyi-migration/README.md`（5.1 节、最终日志与待办）和 `.codex-run/acceptance/INDEX.md`；未 `git add/commit/push`。最终停止后端（PID 37296）、Vite（39688）与 headless Edge（1456 及子进程），复核 8080/5173/5174/9222/18080/19090 空闲，MySQL 3306 保持运行；全部后台任务 completed/killed。待办：真实 MySQL 并发状态机加固与统一 403 响应（下轮另行处理）、提交前人工审阅工作区。
+
+## 2026-12-25：提交课程设计项目到 GitHub
+
+- 保留本地项目提交 `7331e0c` 与现有实现。独立演示 `pelican.html` 保持未跟踪，真实模型密钥配置继续由 Git 忽略。精确扫描确认现有提交不含本机私有 DeepSeek 配置中的密钥。
+- 通过本机代理抓取 `KaoXiaoYu/myJavaHomework` 的 `main`，远端提交为 `296bd31`，本地项目提交在其上领先 1 个提交。HTTPS 登录后，推送预检返回 403，当前账号对原仓库没有写权限。
+- 经用户确认，提交目标为 [`ehhentai/myJavaHomework`](https://github.com/ehhentai/myJavaHomework) 的 `main`。已创建 Fork，并核对推送前其 `main` 与原仓库均为 `296bd31`，可快进更新。现有项目提交保持原样，本次补记使用独立的文档提交。
+- 验证：使用 `git diff --check -- DEVLOG.md` 检查本次文档改动；本轮仅处理 Git 提交，使用此前课程验收的构建和测试记录。课程设计待办仍见前一条记录。
