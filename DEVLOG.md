@@ -1853,3 +1853,12 @@
 - 用户反馈 main 两次 Actions 失败。GitHub API 确认 1335e43 的 test 作业失败于 npm run check，后端测试和 images 作业均跳过；本地复现为 Prettier 报 .vscode/c_cpp_properties.json、.vscode/settings.json 和 DEVLOG.md 三个文件格式错误。
 - 对这三个文件执行 Prettier，仅修正格式，不改变编辑器配置值或业务代码；保留工作流既有检查。此前推送未重跑完整检查，既有编辑器格式问题与新增日志格式问题未被及时处理。
 - 本次完整 npm run check（ESLint、全仓库格式检查、Vite 构建）及 git diff --check 均通过；推送后核对 Actions 的实际结果，远端运行结果以 Actions 记录为准。仍不执行生产部署或 MySQL 升级，报名表后两批及 V23 实机演练继续待办。
+
+## 2026-12-25：同步远程 main 并修复全仓审计逻辑缺陷
+
+- 仓库同步：暂存本地旧 `DEVLOG.md` 记录（`git stash`：`local-devlog-20261007`），将 `main` 快进合入 `origin/main`（`a2df1b6..3b624a6`）。
+- 任务与悬赏结算修复：`BountyService.create` 补齐 `audienceRules` 持久化、草稿编辑先清规则 `flush` 防约束冲突、`updatePublished` 校验名额/日期并在延长截止日时重置 `pointsSettledAt`、`complete` 过滤本人避免误发“奖金顺延”通知、`close` 加悲观写锁并在同事务内同步触发结算；`TaskRepository`/`TaskTiming` 排除草稿任务提前结算；`TaskSettlementService.settleLateApproval` 在 `claimSettlement` 清空上下文后重读 `TaskEntity` 修复 `LazyInitializationException`；`TaskService` 拦截悬赏走通用审核、普通任务驳回增加 `isReviewable()` 校验、成员提交拦截悬赏失效状态及未到 `startDate`；`OnboardingTaskService` 延期校验仍在 `SKILL_TEST` 且调整大任务时长不覆盖个人更晚延期。
+- 招新、认证、表单与积分修复：`RecruitmentService.changeStage` 禁止直切 `FORMAL_MEMBER`（需走新手任务/转正流程）；`InterviewScheduleService` 写操作统一走 `findLockedById` 悲观锁；`MemberProfileService.completeOwnQualification` 禁止已完成补全的成员重复修改并校验在途报名者编号冲突；`RefreshTokenRepository`/`AuthService.refresh` 加悲观写锁防并发裂变；`SecurityConfig` 的 `JwtAuthenticationConverter` 实时查库验证启用状态与最新角色（同时保留刚转正成员读本人 `GET /recruitment/me` 与重交返回 409 语义）；`RecruitmentFormValidator` 限制 `PORTFOLIO_IMAGES` 仅图片、`TECHNICAL` 强制绑定 `TECHNICAL_ANSWERS`、允许未启用上传类型上限为 0；`PublicMemberProfileController.points` 移除冗余全量查询；`PointModels.MemberSummary` 增加 `serverDate`。
+- 前端修复：`authApi.js` 用 `sessionEpoch` 与 `usedToken` 修复登出/刷新竞态及并发 401 重复刷新，`formRequest` 401 清理会话；`AuthView.vue` 校验站内 `redirect` 路径；`router/index.js` 401 失效后直跳登录；`useUnsavedGuard.js` 移除硬编码 `query.type` 改为显式 `shouldConfirmUpdate`，任务管理三视图归一化分类比较并补充提交中防切类卸载保护；`AdminOnboardingTaskView.vue` 记录原始子任务正文避免只读展开误触未保存弹窗；`ProfileTodayPanel.vue` 重试时恢复 `loading`；`ProfileView.vue` 向 `PointsHeatmap` 传入 `serverDate`。
+- 验证：新增 `LogicFixesRegressionTests`（6 项）及 `RecruitmentFormValidatorTests` 绑定单测（1 项），修复 `TaskApiTests` 写死的 2026-10 过期日期；完整后端 Maven 测试 146 项全部通过（0 失败/错误/跳过，使用 Microsoft JDK 21）；前端 `npm run check`（ESLint、Prettier、Vite 构建）与 `git diff --check` 全部通过。未修改数据库迁移、未启动临时 MySQL 或后台服务、未推送远端。
+- 待办：确认是否提交并推送本轮修复至远端；模块化招新表单第 2/3 批（接入 `RecruitmentService` 动态提交与前端编辑器）及 `V11`—`V23` 生产前 MySQL 演练仍待推进。

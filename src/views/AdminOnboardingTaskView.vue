@@ -42,8 +42,34 @@ const task = reactive({
   subtasks: [],
 })
 const taskSnapshot = ref('')
-const dirty = computed(() => Boolean(taskSnapshot.value) && JSON.stringify(task) !== taskSnapshot.value)
-useUnsavedGuard(dirty)
+const originalSubtaskContents = new Map()
+const normalizeTaskType = (type) => (['standard', 'onboarding', 'bounty'].includes(type) ? type : 'standard')
+
+function serializeTaskState() {
+  return JSON.stringify({
+    taskId: task.taskId,
+    title: task.title,
+    contentHtml: task.contentHtml,
+    durationDays: task.durationDays,
+    subtasks: task.subtasks.map((item) => {
+      const normalizedContent =
+        item.id && originalSubtaskContents.has(item.id) && item.contentHtml === originalSubtaskContents.get(item.id)
+          ? undefined
+          : item.contentHtml
+      return {
+        id: item.id,
+        title: item.title,
+        hasContent: item.hasContent,
+        ...(normalizedContent !== undefined ? { contentHtml: normalizedContent } : {}),
+      }
+    }),
+  })
+}
+
+const dirty = computed(() => Boolean(taskSnapshot.value) && serializeTaskState() !== taskSnapshot.value)
+useUnsavedGuard(dirty, {
+  shouldConfirmUpdate: (to, from) => normalizeTaskType(to.query.type) !== normalizeTaskType(from.query.type),
+})
 const review = reactive({ decision: 'APPROVED', comment: '', exemptionReason: '' })
 
 const statusLabels = {
@@ -83,8 +109,12 @@ const filteredRows = computed(() => {
 const sharedTask = computed(() => overview.value?.task || task)
 const validSubtasks = computed(() => task.subtasks.filter((item) => item.title.trim()))
 
-function loadSubtaskContent(subtaskId) {
-  return getAdminSubtask(task.taskId, subtaskId)
+async function loadSubtaskContent(subtaskId) {
+  const detail = await getAdminSubtask(task.taskId, subtaskId)
+  if (!originalSubtaskContents.has(subtaskId)) {
+    originalSubtaskContents.set(subtaskId, detail?.contentHtml ?? null)
+  }
+  return detail
 }
 
 function progressPercent(row) {
@@ -107,7 +137,8 @@ async function load() {
       title: item.title,
       hasContent: item.hasContent,
     }))
-    taskSnapshot.value = JSON.stringify(task)
+    originalSubtaskContents.clear()
+    taskSnapshot.value = serializeTaskState()
     overview.value = data
   } catch (error) {
     errorMessage.value = error.message

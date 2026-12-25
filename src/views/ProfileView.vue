@@ -116,6 +116,7 @@ async function submitPasswordChange() {
         v-else-if="pointsSummary"
         :daily-points="pointsSummary.dailyPoints"
         :total-points="pointsSummary.totalPoints"
+        :server-date="pointsSummary.serverDate"
       />
     </ProfileTodayPanel>
     <template v-if="profile">

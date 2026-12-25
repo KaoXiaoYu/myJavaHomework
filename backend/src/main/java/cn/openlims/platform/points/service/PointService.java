@@ -463,6 +463,7 @@ public class PointService {
                 profile.getTotalPoints(),
                 totalRank,
                 participants.size(),
+                today,
                 categoryTotals,
                 subcategoryTotals,
                 recent,

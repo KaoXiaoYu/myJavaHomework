@@ -97,7 +97,7 @@ public class InterviewScheduleService {
     public InterviewScheduleModels.AdminSessionView update(Authentication authentication, UUID sessionId,
                                                             InterviewScheduleModels.SessionRequest request) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         if (session.getStatus() != InterviewSessionStatus.SCHEDULED) {
             throw new ApiException(HttpStatus.CONFLICT, "只有尚未开始的面试场次可以修改");
@@ -131,7 +131,7 @@ public class InterviewScheduleService {
     @Transactional
     public void cancel(Authentication authentication, UUID sessionId) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         if (session.getStatus() == InterviewSessionStatus.COMPLETED || session.getStatus() == InterviewSessionStatus.CANCELLED
                 || session.getStatus() == InterviewSessionStatus.ENDED_EARLY) {
@@ -229,7 +229,7 @@ public class InterviewScheduleService {
     @Transactional
     public InterviewScheduleModels.AdminSessionView callNext(Authentication authentication, UUID sessionId) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         requireOperable(session);
         if (Instant.now().isBefore(session.getStartAt())) {
@@ -253,7 +253,7 @@ public class InterviewScheduleService {
     @Transactional
     public InterviewScheduleModels.AdminSessionView startInterview(Authentication authentication, UUID sessionId, UUID bookingId) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         InterviewBookingEntity booking = requireBooking(sessionId, bookingId);
         if (booking.getStatus() != InterviewBookingStatus.CALLED) {
@@ -268,7 +268,7 @@ public class InterviewScheduleService {
     @Transactional
     public InterviewScheduleModels.AdminSessionView noShow(Authentication authentication, UUID sessionId, UUID bookingId) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         InterviewBookingEntity booking = requireBooking(sessionId, bookingId);
         if (booking.getStatus() != InterviewBookingStatus.CALLED) {
@@ -286,7 +286,7 @@ public class InterviewScheduleService {
                                                                        UUID bookingId,
                                                                        InterviewScheduleModels.InterviewResultRequest request) {
         AccountEntity operator = authService.requireAccount(authentication);
-        InterviewSessionEntity session = requireSession(sessionId);
+        InterviewSessionEntity session = requireLockedSession(sessionId);
         requireInterviewer(session, operator);
         InterviewBookingEntity booking = requireBooking(sessionId, bookingId);
         if (booking.getStatus() != InterviewBookingStatus.IN_PROGRESS && booking.getStatus() != InterviewBookingStatus.CALLED) {
@@ -430,6 +430,10 @@ public class InterviewScheduleService {
 
     private InterviewSessionEntity requireSession(UUID sessionId) {
         return sessions.findById(sessionId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "面试场次不存在"));
+    }
+
+    private InterviewSessionEntity requireLockedSession(UUID sessionId) {
+        return sessions.findLockedById(sessionId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "面试场次不存在"));
     }
 
     private InterviewBookingEntity requireBooking(UUID sessionId, UUID bookingId) {

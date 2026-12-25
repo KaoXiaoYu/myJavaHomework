@@ -8,5 +8,6 @@ import java.util.UUID;
 
 public interface RecruitmentApplicationRepository extends JpaRepository<RecruitmentApplicationEntity, UUID> {
     Optional<RecruitmentApplicationEntity> findByApplicantId(UUID accountId);
+    boolean existsByMemberCodeIgnoreCase(String memberCode);
     boolean existsByMemberCodeIgnoreCaseAndIdNot(String memberCode, UUID applicationId);
 }

@@ -46,7 +46,6 @@ public class PublicMemberProfileController {
 
     @GetMapping("/{profileId}/points")
     public ApiResponse<PointModels.PublicPointSummary> points(@PathVariable UUID profileId) {
-        service.getPublicProfile(profileId);
         return ApiResponse.ok(points.publicSummary(profileId));
     }
 

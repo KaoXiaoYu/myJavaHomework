@@ -1,7 +1,7 @@
 <script setup>
 import { ClipboardCheck, Eye, Pencil, Plus, Search, Send, Square, Trash2, Users } from '@lucide/vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import AdminDrawer from '../components/AdminDrawer.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
 import { confirmAction } from '../services/confirm'
@@ -106,9 +106,15 @@ watch(
     preview.value = null
   },
 )
+const normalizeTaskType = (type) => (['standard', 'onboarding', 'bounty'].includes(type) ? type : 'standard')
 onMounted(() => Promise.all([loadTasks(), loadMembers()]))
 onBeforeRouteLeave(() => !working.value)
-useUnsavedGuard(dirty)
+onBeforeRouteUpdate((to, from) =>
+  normalizeTaskType(to.query.type) !== normalizeTaskType(from.query.type) ? !working.value : true,
+)
+useUnsavedGuard(dirty, {
+  shouldConfirmUpdate: (to, from) => normalizeTaskType(to.query.type) !== normalizeTaskType(from.query.type),
+})
 
 function clearFeedback() {
   errorMessage.value = ''

@@ -107,13 +107,13 @@ public class AuthService {
     @Transactional
     public AuthSession refresh(String rawRefreshToken) {
         Instant now = Instant.now();
-        RefreshTokenEntity current = refreshTokens.findByTokenHash(hash(rawRefreshToken))
+        RefreshTokenEntity current = refreshTokens.findLockedByTokenHash(hash(rawRefreshToken))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "登录状态已失效，请重新登录"));
         if (!current.isActiveAt(now)) {
-            current.revoke(now);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "登录状态已失效，请重新登录");
         }
         current.revoke(now);
+        refreshTokens.saveAndFlush(current);
         return createSession(current.getAccount(), current.isRememberLogin());
     }
 

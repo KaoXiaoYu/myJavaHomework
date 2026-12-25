@@ -57,6 +57,7 @@ public class RecruitmentFormValidator {
                 }
                 case TECHNICAL -> {
                     technical++;
+                    if (module.binding() != ModuleBinding.TECHNICAL_ANSWERS) fail(path + ".binding", "技术认知模块必须绑定技术认知答案");
                     if (!module.required()) fail(path + ".required", "技术认知启用时沿用至少回答 3 道规则，停用请使用模块开关");
                 }
                 case INFO -> {
@@ -129,8 +130,16 @@ public class RecruitmentFormValidator {
                 || config.allowedTypes().stream().anyMatch(java.util.Objects::isNull) || config.allowedTypes().size() > 2
                 || new HashSet<>(config.allowedTypes()).size() != config.allowedTypes().size()) fail(path + ".upload.allowedTypes", "上传类型只能选择图片、PDF，且不能重复");
         if (config.maxFiles() < 1 || config.maxFiles() > 6) fail(path + ".upload.maxFiles", "单个上传模块最多 6 份文件");
-        if (config.maxImageBytes() < 1 || config.maxImageBytes() > RecruitmentFormDefaults.IMAGE_BYTES) fail(path + ".upload.maxImageBytes", "图片上限不能超过 5MB");
-        if (config.maxPdfBytes() < 1 || config.maxPdfBytes() > RecruitmentFormDefaults.PDF_BYTES) fail(path + ".upload.maxPdfBytes", "PDF 上限不能超过 10MB");
+        boolean allowsImage = config.allowedTypes().contains(FileType.IMAGE);
+        boolean allowsPdf = config.allowedTypes().contains(FileType.PDF);
+        if ((allowsImage && config.maxImageBytes() < 1) || config.maxImageBytes() < 0
+                || config.maxImageBytes() > RecruitmentFormDefaults.IMAGE_BYTES) {
+            fail(path + ".upload.maxImageBytes", "图片上限不能超过 5MB");
+        }
+        if ((allowsPdf && config.maxPdfBytes() < 1) || config.maxPdfBytes() < 0
+                || config.maxPdfBytes() > RecruitmentFormDefaults.PDF_BYTES) {
+            fail(path + ".upload.maxPdfBytes", "PDF 上限不能超过 10MB");
+        }
     }
 
     private void validateBinding(RecruitmentFormModels.Module module, String path) {
@@ -140,7 +149,10 @@ public class RecruitmentFormValidator {
             case EXISTING_SKILLS, INTENDED_TAGS -> module.type() == ModuleType.TEXT && module.text() != null && module.text().format() == TextFormat.TAG_LIST;
             case SELF_INTRODUCTION, EXPERIENCE, PORTFOLIO_INTRODUCTION -> module.type() == ModuleType.TEXT && module.text() != null && module.text().format() == TextFormat.MULTI_LINE;
             case MEDIA_LINKS -> module.type() == ModuleType.TEXT && module.text() != null && module.text().format() == TextFormat.LINK_LIST;
-            case PORTFOLIO_IMAGES -> module.type() == ModuleType.UPLOAD;
+            case PORTFOLIO_IMAGES -> module.type() == ModuleType.UPLOAD
+                    && module.upload() != null
+                    && module.upload().allowedTypes() != null
+                    && module.upload().allowedTypes().equals(List.of(FileType.IMAGE));
             case TECHNICAL_ANSWERS -> module.type() == ModuleType.TECHNICAL;
         };
         if (!valid) fail(path + ".binding", "系统字段绑定与模块类型不匹配");

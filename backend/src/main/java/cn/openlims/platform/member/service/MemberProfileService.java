@@ -13,6 +13,7 @@ import cn.openlims.platform.member.api.MemberManagementModels;
 import cn.openlims.platform.member.api.MemberProfileModels;
 import cn.openlims.platform.project.model.ProjectTeamEntity;
 import cn.openlims.platform.project.repository.ProjectTeamRepository;
+import cn.openlims.platform.recruitment.repository.RecruitmentApplicationRepository;
 import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 import org.springframework.http.HttpStatus;
@@ -65,6 +66,7 @@ public class MemberProfileService {
     private final PasswordEncoder passwords;
     private final MemberAvatarStorageService avatars;
     private final ProjectTeamRepository projects;
+    private final RecruitmentApplicationRepository applications;
 
     public MemberProfileService(
             MemberProfileRepository profiles,
@@ -73,7 +75,8 @@ public class MemberProfileService {
             AchievementService achievements,
             PasswordEncoder passwords,
             MemberAvatarStorageService avatars,
-            ProjectTeamRepository projects
+            ProjectTeamRepository projects,
+            RecruitmentApplicationRepository applications
     ) {
         this.profiles = profiles;
         this.accounts = accounts;
@@ -82,6 +85,7 @@ public class MemberProfileService {
         this.passwords = passwords;
         this.avatars = avatars;
         this.projects = projects;
+        this.applications = applications;
     }
 
     @PreAuthorize("hasAuthority('PROFILE_SELF_EDIT')")
@@ -102,12 +106,24 @@ public class MemberProfileService {
             throw new ApiException(HttpStatus.FORBIDDEN, "仅正式成员需要通过此表单补全转正资料");
         }
         MemberProfileEntity profile = requireProfile(account);
+        if (isQualificationCompleted(profile)) {
+            throw new ApiException(HttpStatus.CONFLICT, "转正资料已完成补全，如需修改请联系管理员");
+        }
         String memberCode = request.memberCode().trim();
         profiles.findByMemberCodeIgnoreCase(memberCode)
                 .filter(existing -> !existing.getId().equals(profile.getId()))
                 .ifPresent(existing -> {
                     throw new ApiException(HttpStatus.CONFLICT, "该学号或内部编号已被使用，请核对后重新填写");
                 });
+        UUID ownApplicationId = applications.findByApplicantId(account.getId())
+                .map(application -> application.getId())
+                .orElse(null);
+        boolean codeTakenByApplicant = ownApplicationId == null
+                ? applications.existsByMemberCodeIgnoreCase(memberCode)
+                : applications.existsByMemberCodeIgnoreCaseAndIdNot(memberCode, ownApplicationId);
+        if (codeTakenByApplicant) {
+            throw new ApiException(HttpStatus.CONFLICT, "该学号或内部编号已被在途报名者使用，请核对后重新填写");
+        }
         List<String> skillTags = normalizeTags(request.skillTags());
         if (skillTags.size() > 12) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "能力标签不能超过 12 个");
@@ -386,10 +402,15 @@ public class MemberProfileService {
                 List.of(),
                 projectRecords(profile),
                 achievementRecords(profile),
-                profile.getMemberCode() != null && profile.getMemberCode().matches("[A-Za-z0-9._-]{2,64}")
-                        && !profile.getSkillTags().isEmpty(),
+                isQualificationCompleted(profile),
                 profile.getUpdatedAt()
         );
+    }
+
+    private static boolean isQualificationCompleted(MemberProfileEntity profile) {
+        return profile.getMemberCode() != null
+                && profile.getMemberCode().matches("[A-Za-z0-9._-]{2,64}")
+                && !profile.getSkillTags().isEmpty();
     }
 
     private List<String> achievementRecords(MemberProfileEntity profile) {

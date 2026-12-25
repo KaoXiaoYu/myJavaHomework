@@ -136,7 +136,7 @@ public class TaskService {
         return toOnboardingView(assignments.save(assignment));
     }
 
-    @PreAuthorize("hasAuthority('RECRUITMENT_SELF_EDIT')")
+    @PreAuthorize("hasAuthority('RECRUITMENT_SELF_EDIT') or hasRole('MEMBER')")
     @Transactional
     public TaskModels.OnboardingTaskView submitOwnOnboarding(Authentication authentication, String completionNote) {
         AccountEntity account = authService.requireAccount(authentication);
@@ -241,6 +241,9 @@ public class TaskService {
             TaskModels.ReviewRequest request
     ) {
         TaskAssignmentEntity assignment = requireAssignment(taskId, assignmentId);
+        if (assignment.getTask().isBounty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "悬赏任务请通过悬赏管理接口处理");
+        }
         TaskAssignmentEntity reviewed = assignment.isOnboarding()
                 ? reviewOnboarding(authentication, assignment, request)
                 : reviewStandard(authentication, assignment, request);
@@ -706,6 +709,9 @@ public class TaskService {
         String comment = normalize(request.comment());
 
         if (request.decision() == TaskModels.ReviewDecision.REJECTED) {
+            if (!assignment.isReviewable()) {
+                throw new ApiException(HttpStatus.CONFLICT, "该对象尚未提交完成说明，暂不能驳回");
+            }
             if (comment == null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "驳回必须填写审核意见");
             }
@@ -1005,10 +1011,19 @@ public class TaskService {
         if (assignment.getStatus() == TaskAssignmentStatus.APPROVED) {
             throw new ApiException(HttpStatus.CONFLICT, "任务已通过，不能再修改");
         }
-        if (assignment.getTask().getStatus() != TaskStatus.PUBLISHED) {
+        TaskEntity task = assignment.getTask();
+        if (task.isBounty() && (assignment.getStatus() == TaskAssignmentStatus.ABANDONED
+                || assignment.getStatus() == TaskAssignmentStatus.REJECTED)) {
+            throw new ApiException(HttpStatus.CONFLICT, "该悬赏接取记录已失效，不能再修改");
+        }
+        if (task.getStatus() != TaskStatus.PUBLISHED) {
             throw new ApiException(HttpStatus.CONFLICT, "任务已结束，不能再修改");
         }
-        if (TaskTiming.isExpired(assignment, LocalDate.now(LAB_TIME_ZONE))) {
+        LocalDate today = LocalDate.now(LAB_TIME_ZONE);
+        if (task.getStartDate() != null && today.isBefore(task.getStartDate())) {
+            throw new ApiException(HttpStatus.CONFLICT, "任务尚未开始，暂不能提交");
+        }
+        if (TaskTiming.isExpired(assignment, today)) {
             throw new ApiException(HttpStatus.CONFLICT, "任务已截止，不能再提交；如需继续请联系管理员延长截止日期");
         }
     }

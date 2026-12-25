@@ -94,6 +94,18 @@ class RecruitmentFormValidatorTests {
         });
     }
 
+    @Test void systemBindingsEnforceUploadTypeAndTechnicalBindingAndAllowZeroUnusedCap() {
+        // PORTFOLIO_IMAGES 绑定不能配置 PDF
+        invalid(schema -> object(modules(schema).get(8).get("upload")).put("allowedTypes", List.of("PDF")));
+        invalid(schema -> object(modules(schema).get(8).get("upload")).put("allowedTypes", List.of("IMAGE", "PDF")));
+        // TECHNICAL 模块不能置空 binding
+        invalid(schema -> modules(schema).get(9).put("binding", null));
+        // 仅允许 IMAGE 时，未启用的 maxPdfBytes 可为 0
+        var schema = defaultMap();
+        object(modules(schema).get(8).get("upload")).put("maxPdfBytes", 0);
+        validator.validate(mapper.convertValue(schema, Schema.class));
+    }
+
     private void invalid(Consumer<Map<String, Object>> change) {
         var schema = defaultMap(); change.accept(schema);
         assertThatThrownBy(() -> validator.validate(mapper.convertValue(schema, Schema.class)))

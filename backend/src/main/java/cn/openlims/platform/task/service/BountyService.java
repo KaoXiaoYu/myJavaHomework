@@ -72,6 +72,7 @@ public class BountyService {
     private final TaskSubtaskProgressRepository subtaskProgress;
     private final AuthService authService;
     private final NotificationService notifications;
+    private final TaskSettlementService settlement;
 
     public BountyService(
             TaskRepository tasks,
@@ -81,7 +82,8 @@ public class BountyService {
             MemberProfileRepository profiles,
             TaskSubtaskProgressRepository subtaskProgress,
             AuthService authService,
-            NotificationService notifications
+            NotificationService notifications,
+            TaskSettlementService settlement
     ) {
         this.tasks = tasks;
         this.assignments = assignments;
@@ -91,6 +93,7 @@ public class BountyService {
         this.subtaskProgress = subtaskProgress;
         this.authService = authService;
         this.notifications = notifications;
+        this.settlement = settlement;
     }
 
     // ---------- 成员端 ----------
@@ -220,10 +223,12 @@ public class BountyService {
                     "「" + task.getTitle() + "」的 " + task.getPrizeSlots() + " 份奖金已全部产生，可结束任务。",
                     "/admin/bounties/" + task.getId() + "/claims");
         }
-        prizeNotices.forEach(item -> notifications.send(
-                item.account(), "TASK_UPDATED", "奖金顺延给你",
-                "「" + task.getTitle() + "」的奖金顺延给你（" + describePrize(task) + "）。",
-                "/tasks/" + item.assignmentId()));
+        prizeNotices.stream()
+                .filter(item -> !item.assignmentId().equals(saved.getId()))
+                .forEach(item -> notifications.send(
+                        item.account(), "TASK_UPDATED", "奖金顺延给你",
+                        "「" + task.getTitle() + "」的奖金顺延给你（" + describePrize(task) + "）。",
+                        "/tasks/" + item.assignmentId()));
         return saved;
     }
 
@@ -244,6 +249,7 @@ public class BountyService {
                 operator);
         applyBountyDetails(task, request);
         task.replaceSubtasks(normalizeSubtasks(request.subtasks()));
+        task.replaceAudienceRules(buildRules(task, request.rules()));
         TaskEntity saved = tasks.save(task);
         return toTaskView(saved);
     }
@@ -267,6 +273,8 @@ public class BountyService {
         validateRewards(request);
         applyBountyDetails(task, request);
         task.replaceSubtasks(normalizeSubtasks(request.subtasks()));
+        task.replaceAudienceRules(List.of());
+        tasks.flush();
         task.replaceAudienceRules(buildRules(task, request.rules()));
         return toTaskView(tasks.save(task));
     }
@@ -291,15 +299,17 @@ public class BountyService {
         return toTaskView(tasks.save(task));
     }
 
-    /** 结束悬赏：成员侧只读；到期（含 CLOSED）后不能再审核或驳回。积分结算由调用方同步触发。 */
+    /** 结束悬赏：成员侧只读；到期（含 CLOSED）后不能再审核或驳回，并在同事务悲观锁下同步结算积分。 */
     @Transactional
     public TaskModels.TaskView close(UUID taskId) {
-        TaskEntity task = requireBounty(taskId);
+        TaskEntity task = requireBountyForUpdate(taskId);
         if (task.getStatus() != TaskStatus.PUBLISHED) {
             throw new ApiException(HttpStatus.CONFLICT, "只有已发布悬赏可以结束");
         }
         task.markClosed();
-        return toTaskView(tasks.save(task));
+        tasks.saveAndFlush(task);
+        settlement.settle(taskId);
+        return toTaskView(requireBounty(taskId));
     }
 
     @Transactional
@@ -703,9 +713,25 @@ public class BountyService {
     }
 
     private TaskEntity updatePublished(TaskEntity task, TaskModels.CreateBountyRequest request) {
+        LocalDate previousEndDate = task.getEndDate();
+        LocalDate today = LocalDate.now(LAB_TIME_ZONE);
         requireNotDecreased("接取人数上限", task.getHeadcountLimit(), request.headcountLimit());
         requireNotDecreased("奖金份数", task.getPrizeSlots(), request.prizeSlots());
-        requireNotShortened(task.getEndDate(), request.endDate());
+        requireNotShortened(previousEndDate, request.endDate(), today);
+
+        Integer effectiveHeadcount = request.headcountLimit() == null ? task.getHeadcountLimit() : request.headcountLimit();
+        Integer effectivePrizeSlots = request.prizeSlots() == null ? task.getPrizeSlots() : request.prizeSlots();
+        LocalDate effectiveStartDate = request.startDate() == null ? task.getStartDate() : request.startDate();
+        if (effectiveHeadcount != null && effectiveHeadcount < occupiedCount(task.getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "接取人数上限不能少于当前已占用名额");
+        }
+        if (effectiveHeadcount != null && effectivePrizeSlots != null && effectivePrizeSlots > effectiveHeadcount) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "奖金份数不能多于接取人数上限");
+        }
+        if (effectiveStartDate != null && request.endDate() != null && request.endDate().isBefore(effectiveStartDate)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "截止日期不能早于开始日期");
+        }
+
         String description = request.prizeDescription() == null || request.prizeDescription().isBlank()
                 ? task.getPrizeDescription()
                 : request.prizeDescription().trim();
@@ -713,10 +739,15 @@ public class BountyService {
                 request.title().trim(),
                 TaskContentSanitizer.cleanContent(request.contentHtml()),
                 description,
-                request.prizeSlots() == null ? task.getPrizeSlots() : request.prizeSlots(),
-                request.headcountLimit() == null ? task.getHeadcountLimit() : request.headcountLimit(),
+                effectivePrizeSlots,
+                effectiveHeadcount,
                 request.startDate(),
                 request.endDate());
+        boolean endDateExtended = previousEndDate != null
+                && (request.endDate() == null || request.endDate().isAfter(previousEndDate));
+        if (endDateExtended) {
+            task.resetPointsSettlement();
+        }
         // 悬赏除奖励口径外与普通任务同口径：已发布也能改子任务，按 id 同步、保留成员勾选记录。
         replaceSubtasksForPublished(task, normalizeSubtasks(request.subtasks()));
         return tasks.save(task);
@@ -782,8 +813,14 @@ public class BountyService {
         }
     }
 
-    private static void requireNotShortened(LocalDate previous, LocalDate current) {
-        if (previous == null || current == null) {
+    private static void requireNotShortened(LocalDate previous, LocalDate current, LocalDate today) {
+        if (current == null) {
+            return;
+        }
+        if (previous == null) {
+            if (current.isBefore(today)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "截止日期不能早于今天");
+            }
             return;
         }
         if (current.isBefore(previous)) {

@@ -3,7 +3,6 @@ package cn.openlims.platform.task.controller;
 import cn.openlims.platform.common.api.ApiResponse;
 import cn.openlims.platform.task.api.TaskModels;
 import cn.openlims.platform.task.service.BountyService;
-import cn.openlims.platform.task.service.TaskSettlementService;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,11 +28,9 @@ import java.util.UUID;
 public class AdminBountyController {
 
     private final BountyService service;
-    private final TaskSettlementService settlement;
 
-    public AdminBountyController(BountyService service, TaskSettlementService settlement) {
+    public AdminBountyController(BountyService service) {
         this.service = service;
-        this.settlement = settlement;
     }
 
     @GetMapping
@@ -70,9 +67,7 @@ public class AdminBountyController {
     /** 结束悬赏：成员侧只读，并**同步触发一次积分结算**（结束 = 到期 = 结算 = 终局）。 */
     @PostMapping("/{taskId}/close")
     public ApiResponse<TaskModels.TaskView> close(@PathVariable UUID taskId) {
-        TaskModels.TaskView closed = service.close(taskId);
-        settlement.settle(taskId);
-        return ApiResponse.ok(closed);
+        return ApiResponse.ok(service.close(taskId));
     }
 
     @DeleteMapping("/{taskId}")

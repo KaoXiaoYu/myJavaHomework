@@ -37,6 +37,7 @@ public interface TaskRepository extends JpaRepository<TaskEntity, UUID> {
     @Query("""
            select t.id from TaskEntity t
            where t.taskType <> :onboardingType
+             and t.status <> :draftStatus
              and t.points > 0
              and t.pointsSettledAt is null
              and (t.status = :closedStatus or (t.endDate is not null and t.endDate < :today))
@@ -44,6 +45,7 @@ public interface TaskRepository extends JpaRepository<TaskEntity, UUID> {
     List<UUID> findDueSettlementTaskIds(
             @Param("today") LocalDate today,
             @Param("onboardingType") TaskType onboardingType,
+            @Param("draftStatus") TaskStatus draftStatus,
             @Param("closedStatus") TaskStatus closedStatus
     );
 

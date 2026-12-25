@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { Gift, Pencil, Plus, Send, Square, Trash2 } from '@lucide/vue'
 import AdminDrawer from '../components/AdminDrawer.vue'
 import LoadingSkeleton from '../components/LoadingSkeleton.vue'
@@ -72,7 +73,14 @@ function buildRules() {
 }
 
 const dirty = computed(() => showForm.value && !detailLoading.value && JSON.stringify(form) !== formSnapshot.value)
-useUnsavedGuard(dirty)
+const normalizeTaskType = (type) => (['standard', 'onboarding', 'bounty'].includes(type) ? type : 'standard')
+onBeforeRouteLeave(() => !working.value)
+onBeforeRouteUpdate((to, from) =>
+  normalizeTaskType(to.query.type) !== normalizeTaskType(from.query.type) ? !working.value : true,
+)
+useUnsavedGuard(dirty, {
+  shouldConfirmUpdate: (to, from) => normalizeTaskType(to.query.type) !== normalizeTaskType(from.query.type),
+})
 
 function takeSnapshot() {
   formSnapshot.value = JSON.stringify(form)

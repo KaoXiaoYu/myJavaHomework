@@ -75,6 +75,9 @@ public final class TaskTiming {
         if (task.getStatus() != TaskStatus.PUBLISHED) {
             return false;
         }
+        if (task.isBounty() && assignment.getStatus() != TaskAssignmentStatus.PENDING) {
+            return false;
+        }
         return task.getStartDate() == null || !today.isBefore(task.getStartDate());
     }
 
@@ -82,6 +85,9 @@ public final class TaskTiming {
      * 任务级判定：任务是否已到期（用于悬赏的接取窗口、结算扫描等还没有对象或需要按任务判断的场景）。
      */
     public static boolean isTaskExpired(TaskEntity task, LocalDate today) {
+        if (task.getStatus() == TaskStatus.DRAFT) {
+            return false;
+        }
         if (task.getStatus() == TaskStatus.CLOSED) {
             return true;
         }

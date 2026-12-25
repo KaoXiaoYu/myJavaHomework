@@ -136,6 +136,7 @@ public final class PointModels {
             int totalPoints,
             Integer totalRank,
             int participantCount,
+            LocalDate serverDate,
             Map<PointCategory, Integer> categoryTotals,
             Map<PointSubcategory, Integer> subcategoryTotals,
             List<EntryView> entries,

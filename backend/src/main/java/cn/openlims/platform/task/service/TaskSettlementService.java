@@ -70,7 +70,7 @@ public class TaskSettlementService {
     /** 待结算的任务 id（已到期或已结束、绑定了积分、尚未结算）。供调度器遍历。 */
     @Transactional(readOnly = true)
     public List<UUID> findDue(LocalDate today) {
-        return tasks.findDueSettlementTaskIds(today, TaskType.ONBOARDING, TaskStatus.CLOSED);
+        return tasks.findDueSettlementTaskIds(today, TaskType.ONBOARDING, TaskStatus.DRAFT, TaskStatus.CLOSED);
     }
 
     /**
@@ -170,6 +170,9 @@ public class TaskSettlementService {
                 ? null : approved.getMemberProfile().getId();
 
         settle(taskId);
+        // settle() 内部的 claimSettlement 会清空持久化上下文，必须重新加载 task 以避免 createdBy 游离报 LazyInitializationException。
+        TaskEntity freshTask = tasks.findById(taskId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "任务不存在"));
         TaskAssignmentEntity assignment = assignments.findById(assignmentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "任务对象不存在"));
         if (!assignment.getTask().getId().equals(taskId)
@@ -183,14 +186,14 @@ public class TaskSettlementService {
         PointService.TaskGrantResult result = pointService.grantForTaskSettlement(
                 taskId,
                 memberProfileId,
-                task.getPoints(),
-                task.getCreatedBy(),
+                freshTask.getPoints(),
+                freshTask.getCreatedBy(),
                 STANDARD_SOURCE_PREFIX,
-                task.getTitle(),
+                freshTask.getTitle(),
                 LocalDate.now(LAB_TIME_ZONE),
                 "/tasks/" + assignment.getId(),
-                settlementDescription(task),
-                "完成「" + task.getTitle() + "」并在截止后通过人工确认"
+                settlementDescription(freshTask),
+                "完成「" + freshTask.getTitle() + "」并在截止后通过人工确认"
         );
         if (result.granted()) {
             assignment.recordPointsGrant(result.grantId(), result.creditedPoints());

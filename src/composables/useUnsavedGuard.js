@@ -31,7 +31,9 @@ export function useUnsavedGuard(isDirty, options = {}) {
   }
 
   onBeforeRouteLeave(() => confirmDiscard())
-  onBeforeRouteUpdate((to, from) => (to.query.type !== from.query.type ? confirmDiscard() : true))
+  if (typeof options.shouldConfirmUpdate === 'function') {
+    onBeforeRouteUpdate((to, from) => (options.shouldConfirmUpdate(to, from) ? confirmDiscard() : true))
+  }
   onMounted(() => window.addEventListener('beforeunload', beforeUnload))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 

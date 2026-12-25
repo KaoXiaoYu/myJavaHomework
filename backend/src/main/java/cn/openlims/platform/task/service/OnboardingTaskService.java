@@ -210,6 +210,9 @@ public class OnboardingTaskService {
         if (application == null) {
             throw new ApiException(HttpStatus.CONFLICT, "新手任务没有关联的报名记录");
         }
+        if (application.getStage() != cn.openlims.platform.recruitment.model.RecruitmentStage.SKILL_TEST) {
+            throw new ApiException(HttpStatus.CONFLICT, "只有仍在技能测试阶段的报名者可以延长截止日期");
+        }
 
         LocalDate today = LocalDate.now(LAB_TIME_ZONE);
         LocalDate newDueDate = request.dueDate();
@@ -247,6 +250,11 @@ public class OnboardingTaskService {
         for (TaskAssignmentEntity assignment : assignments.findByTaskIdOrderByCreatedAtAsc(task.getId())) {
             if (assignment.getStatus() == TaskAssignmentStatus.APPROVED) continue;
             LocalDate due = assignment.issuedOn().plusDays(days);
+            if (assignment.getDueDateExtendedAt() != null
+                    && assignment.getDueDate() != null
+                    && !due.isAfter(assignment.getDueDate())) {
+                continue;
+            }
             if (due.equals(assignment.getDueDate())) continue;
             assignment.assignDueDate(due);
             assignments.save(assignment);

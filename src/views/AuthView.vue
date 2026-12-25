@@ -48,7 +48,7 @@ async function submit() {
     const account = registering
       ? await register({ username: normalizedUsername.value, password: form.password })
       : await login({ username: form.username.trim(), password: form.password, rememberMe: form.rememberMe })
-    const requestedPath = typeof route.query.redirect === 'string' ? route.query.redirect : null
+    const requestedPath = safeRedirectPath(route.query.redirect)
     await router.push(requestedPath || (account.role === 'VISITOR' ? '/application' : '/profile'))
     if (registering) {
       celebrate({
@@ -62,6 +62,11 @@ async function submit() {
   } finally {
     submitting.value = false
   }
+}
+
+function safeRedirectPath(candidate) {
+  if (typeof candidate !== 'string' || !candidate.startsWith('/') || candidate.startsWith('//')) return null
+  return candidate
 }
 
 function normalizeUsername(value) {

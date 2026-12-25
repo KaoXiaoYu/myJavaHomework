@@ -121,7 +121,7 @@ public class RecruitmentService {
                 .orElseGet(() -> selectQuestions(account.getId()));
     }
 
-    @PreAuthorize("hasAuthority('RECRUITMENT_SELF_VIEW')")
+    @PreAuthorize("hasAuthority('RECRUITMENT_SELF_VIEW') or hasRole('MEMBER')")
     @Transactional(readOnly = true)
     public RecruitmentModels.ApplicationView getOwn(Authentication authentication) {
         AccountEntity account = authService.requireAccount(authentication);
@@ -291,6 +291,9 @@ public class RecruitmentService {
     ) {
         AccountEntity operator = authService.requireAccount(authentication);
         RecruitmentApplicationEntity application = requireApplication(applicationId);
+        if (request.stage() == RecruitmentStage.FORMAL_MEMBER) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "转为正式成员请通过新手任务审核或专门的转正流程完成");
+        }
         if (application.getStage() == RecruitmentStage.INTERVIEW
                 && request.stage() == RecruitmentStage.SKILL_TEST
                 && application.getInterviewDecision() != InterviewDecision.PASSED) {

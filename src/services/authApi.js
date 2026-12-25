@@ -47,6 +47,7 @@ export async function register(credentials) {
 }
 
 export async function logout() {
+  sessionEpoch += 1
   clearAccountDrafts(authState.account?.id ?? authState.account?.username)
   try {
     await fetch(`${apiBaseUrl}/api/v1/auth/logout`, {
@@ -488,8 +489,10 @@ async function formRequest(path, options) {
     throw new ApiError('无法连接后端服务，请确认 Spring Boot 已启动。')
   }
   const payload = await response.json().catch(() => null)
-  if (!response.ok)
+  if (!response.ok) {
+    if (response.status === 401) clearSession()
     throw new ApiError(payload?.message || `请求失败（${response.status}）`, payload?.fields || {}, response.status)
+  }
   if (options.method && options.method !== 'GET') notifyDomainMutation(path)
   return payload?.data ?? null
 }
@@ -520,7 +523,10 @@ function clearAccountDrafts(owner) {
   }
 }
 
+let sessionEpoch = 0
+
 function clearSession() {
+  sessionEpoch += 1
   sessionStorage.removeItem(legacyTokenKey)
   authState.token = null
   authState.account = null
@@ -531,6 +537,7 @@ function clearSession() {
 
 async function refreshSession() {
   if (refreshPromise) return refreshPromise
+  const epoch = sessionEpoch
   refreshPromise = (async () => {
     const response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh`, {
       method: 'POST',
@@ -539,6 +546,7 @@ async function refreshSession() {
     })
     if (!response.ok) throw new Error('登录状态不可恢复')
     const payload = await response.json()
+    if (epoch !== sessionEpoch) throw new Error('会话已退出')
     setSession(payload.data)
     return payload.data
   })().finally(() => {
@@ -548,17 +556,21 @@ async function refreshSession() {
 }
 
 async function fetchWithRefresh(url, init, authenticated = true) {
+  const usedToken = authState.token
   const request = { ...init, credentials: 'include' }
   let response = await fetch(url, request)
   if (response.status !== 401 || !authenticated) return response
 
-  try {
-    await refreshSession()
-  } catch {
-    clearSession()
-    return response
+  if (!authState.token || authState.token === usedToken) {
+    try {
+      await refreshSession()
+    } catch {
+      clearSession()
+      return response
+    }
   }
 
+  if (!authState.token) return response
   const headers = new Headers(init.headers || {})
   headers.set('Authorization', `Bearer ${authState.token}`)
   response = await fetch(url, { ...request, headers })

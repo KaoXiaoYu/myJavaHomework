@@ -110,6 +110,11 @@ async function load() {
   }
 }
 
+function retryLoad() {
+  loading.value = true
+  load()
+}
+
 function refresh() {
   if (!loading.value) load()
 }
@@ -125,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener('openlims:deadlines-changed', r
   <div class="profile-today-panel">
     <LoadingSkeleton v-if="loading" variant="cards" :rows="4" label="正在准备今日概览" />
     <div v-else-if="errorMessage" class="portal-state error" role="alert">
-      {{ errorMessage }} <button class="portal-secondary" type="button" @click="load">重试</button>
+      {{ errorMessage }} <button class="portal-secondary" type="button" @click="retryLoad">重试</button>
     </div>
 
     <div v-else class="today">

@@ -199,6 +199,7 @@ router.beforeEach(async (to) => {
       try {
         await getOwnProfile()
       } catch {
+        if (!authState.account) return { path: '/login', query: { redirect: to.fullPath } }
         return { name: 'complete-profile', query: { redirect: to.fullPath, retry: '1' } }
       }
       if (!authState.memberQualificationComplete) {
