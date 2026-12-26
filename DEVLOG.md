@@ -1,15 +1,15 @@
 # OpenLIMS 开发日志
 
 > 本日志已于 2026-08-25 合并重复的 UI、Logo、启动与验证记录，仅保留关键决策、当前能力和后续待办。
-> 2026-09-20 起本文件只保留最近 20 条记录及当日新增记录；超出时把最早一条移入 [`docs/devlog-archive.md`](docs/devlog-archive.md)（已归档 90 条，含完整索引）。
+> 2026-09-20 起本文件只保留最近 20 条记录及当日新增记录；超出时把最早一条移入 [`项目文档/devlog-archive.md`](项目文档/devlog-archive.md)（已归档 90 条，含完整索引）。
 
 ## 当前状态
 
-- 前端：旧门户 Vue 3 + Vite（`src/`）保留未迁移模块与旧 `/admin`；若依管理端 `ruoyi-ui/`（Vue 3 + Element Plus）已接入系统管理/监控/工具与“实验室开放平台”三页面（设备与耗材、AI 助手、AI 能力平台）。
-- 后端：RuoYi-Vue 3.9.3 多模块（`ruoyi-admin` 启动，业务在 `ruoyi-openlims`），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator` 等冗余已在 Fork 清理中删除（已提交并推送）。
+- 前端：`门户网站前端/`（Vue 3 + Vite，公开门户与未迁移模块，端口 5173）与 `管理后台前端/`（Vue 3 + Element Plus + 若依，系统管理/监控与“实验室开放平台”设备、耗材、AI 三页面，端口 5174）。两个前端由仓库根 `npm run dev:portal` / `npm run dev:admin` 启动。
+- 后端：`后端服务/` 多模块（`启动入口` 启动，业务在 `业务核心`，若依框架/系统/公共基础分模块），Java 21 / Spring Boot 4.1.2；课程演示**默认 MySQL 8（`mysql` profile，库 `openlims_course`）**，H2 仅作无 MySQL 时备选。旧 `backend/`、`ruoyi-quartz`、`ruoyi-generator` 等冗余已删除；私有配置在 `项目配置/openlims-private.yml`，运行数据与日志在 `运行数据/`。
 - 角色与认证：若依 `sys_user`（`admin` / `teacher` / `core` / `member`，演示密码 `admin123`）登录后，通过 `/api/v1/auth/ruoyi-exchange` 换取 OpenLIMS 业务令牌；业务角色映射为 `TEACHER` / `CORE_STUDENT` / `MEMBER`。旧门户密码体系仍未合并。
 - 尚未实现：其余旧业务模块迁入若依、生产环境反向代理/HTTPS/Redis 缓存与备份演练、真实模型写库建单现场演练；测验、写题、积分申请/终审页面、真实公开排行榜写入、比赛记录删除/导入和项目即时聊天仍保留原状。
-- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已提交（本地 `7331e0c`、`19a60a5`）；此后 Fork 清理与 AI 助手预设对话增强已完成，并已提交推送到 Fork `ehhentai/myJavaHomework` 的 `main` 分支（功能提交 `7a408c1`，见本日志末尾）。[迁移说明](docs/ruoyi-migration/README.md)记录功能与验收详情。
+- 2026-12-25 若依迁移、课程验收整改与真实 DeepSeek 验证相关改动已提交（`7331e0c`、`19a60a5`）；Fork 清理与 AI 助手预设对话增强已提交（功能提交 `7a408c1`、文档 `d65df23`）。2026-12-27 完成中文模块目录整理与双仓库提交；目录职责见 [模块导览与答辩分工](项目文档/模块导览与答辩分工.md)，功能与验收详情见 [迁移说明](项目文档/若依迁移说明/README.md)。
 
 ## 使用说明补充
 
@@ -1993,3 +1993,18 @@
 - 用户 m06705 要求将本轮改动提交到个人 Fork。工作区 535 个条目（492 删除、39 修改、4 新增）全部纳入提交 `7a408c1`（`feat: clean up fork and add AI assistant presets`；`git diff --cached --shortstat`：535 files changed, 1911 insertions(+), 70467 deletions(-)），包含 Fork 清理、清理后验证记录、AI 助手预设增强与对应文档状态更新。
 - 提交前新增远程 `fork` → `https://github.com/ehhentai/myJavaHomework.git`；本地 `main` 原先跟踪 `origin/main`（上游），现已改为跟踪 `fork/main`。推送前 Fork `main` 为 `19a60a5`，快进推送 `19a60a5..7a408c1` 成功；`git ls-remote fork refs/heads/main` 与本地 `HEAD` 同为 `7a408c1`，未 force push。本次 DEVLOG 补记随后作为独立文档提交继续推送到 Fork `main`。
 - 验证：提交前代码/文档已通过 `mvn -pl ruoyi-openlims -am test`（171/171）、`npm run check`、`ruoyi-ui npm run build:prod`、`git diff --check` 与 Prettier；本次日志补记只改 `DEVLOG.md`，提交前重跑 Prettier 与 `git diff --check`。未合并到上游，也未部署上线。
+
+## 2026-12-25 晚：课程设计 Word 文档与评分复核
+
+- 按课程参考版式整理 14 页 Word 设计文档，保存于工作区根目录，包含需求分析、核心 ER 图、业务流程、RAG、技能、工具、提示词、问题记录和六项评分。复核基线为 `d65df23`。
+- 重新运行 `mvn -B -ntp test`，171 项全部通过。若依前端 `npm run build:prod` 通过。使用 WPS 打开成品并导出检查页数和排版。
+- 图二自评为 85/100。历史 MySQL、真实模型只读工具与 RAG 验收单独列明。本轮未发起真实模型请求或访问业务库。真实模型代建工单仍待现场验收，历史 MySQL 并发重复流转和重复扣库存问题仍待修复。
+
+## 2026-12-26 深夜至 27 日：中文模块目录整理与双仓库提交
+
+- 用户 m06758 要求按答辩模块整理项目、尽量使用中文目录且不影响功能，完成后提交 GitHub（源码仓库与个人 fork 均已有写权限）。本轮只整理目录、脚本、配置与文档，**未改业务接口、数据库结构或权限模型**；私有配置与运行数据继续忽略。
+- **新目录**：`管理后台前端/`、`门户网站前端/`、`后端服务/{启动入口,业务核心,若依框架,若依系统,公共基础}`、`数据库脚本/{基准脚本,升级脚本,验证脚本}`、`工程脚本/{开发启动,验收脚本}`、`项目配置/`、`项目文档/{若依迁移说明,旧版本存档,设计规范,归档文档,验收记录}`、`项目资源/`。原 `skills/` 迁为 `AI技能预设/`（Java 源码资源，不是文档全集；自定义技能放 `运行数据/ai-skills/`）。答辩分工与路径对照见 [模块导览与答辩分工](项目文档/模块导览与答辩分工.md)。
+- **同步调整**：根 `pom.xml` 的 module 与 `后端服务/启动入口/pom.xml` 的构建目录、`项目配置/openlims-private.example.yml` 的 `openlims.ai.skills-dir`（默认 `运行数据/ai-skills`）、日志根 `运行数据/logs/`、根 `.gitignore`/`.prettierignore`/ESLint/两个 Vite 配置、`工程脚本/验收脚本/from-zero.ps1` 与各 README 路径。私有 `项目配置/openlims-private.yml` 保持忽略；`门户网站前端/src/config/site.js` 改用相对路径引用 `项目配置/branding.json`，避免 Vite 误解析仓库根绝对路径；`工程脚本/开发启动` 可从任意目录调用。
+- **验证**：`npm run test:backend` **171/171**；`npm run check` 通过（门户 ESLint、Prettier、两前端生产构建），日志 `.codex-run/layout-root-check-final.log`；从零启动第 3 次运行 `run-20261227-000132` **PASS 44/44**（health UP 32.1s、Started 30.2s、seed 33.1s；第 1 次失败是 PowerShell 5.1 读取无 BOM 中文 `.ps1` 解析错误，改存 UTF-8 BOM 并移除个人绝对路径后通过；第 2 次因要求 8080 主后端在线而 `43 passed/1 failed`，启动主后端后复验通过；脚本要求 8080 有主环境后端监听、3306 可用，5174 不需要）。两个 Vite 实时启动冒烟：`/`、`/ruoyi/`、`/src/config/site.js`、`/api/v1/public/home`、`/dev-api/captchaImage` 均 HTTP 200。`git diff --check` 通过。
+- **范围说明**：本轮未重测真实 DeepSeek 全链路与完整浏览器 E2E，沿用 2026-12-25 证据与已记录边界（并发安全、403 形态、新增耗材审计、真实 embedding、生产闭环）；`TEST-SKY-20261225-01`、`TEST-SKY-CONS-20261225` 等人工测试数据与历史验收记录保留。整理后已停掉本次启动的 8080 后端与 5173/5174 Vite，端口已释放；MySQL 3306 保持运行，重启方式见 README。
+- **提交与推送**：本轮作为 `refactor: organize modules into Chinese directories` 提交，并推送到源码仓库 `KaoXiaoYu/myJavaHomework` 与 fork `ehhentai/myJavaHomework` 的 `main`；私有配置、运行日志与验收证据未纳入提交。

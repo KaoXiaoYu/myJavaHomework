@@ -29,4 +29,4 @@
 - 定期备份数据库和上传文件，并实际验证恢复流程；
 - 及时更新依赖、基础镜像和操作系统安全补丁。
 
-当前仓库不再附带旧 `backend/` 的生产部署手册与 Docker/Caddy 文件；课程演示配置和安全边界见 [`README.md`](README.md) 与 [`docs/ruoyi-migration/README.md`](docs/ruoyi-migration/README.md)。生产上线前仍需补齐独立部署、HTTPS、反代、备份恢复与密钥托管演练。
+当前仓库不再附带旧 `backend/` 的生产部署手册与 Docker/Caddy 文件；课程演示配置和安全边界见 [`README.md`](README.md) 与 [`项目文档/若依迁移说明/README.md`](项目文档/若依迁移说明/README.md)。生产上线前仍需补齐独立部署、HTTPS、反代、备份恢复与密钥托管演练。
