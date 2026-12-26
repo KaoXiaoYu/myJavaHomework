@@ -126,7 +126,7 @@ npm run dev:portal
 ### 5.2 AI 智能体三件套（独立包 `cn.openlims.platform.ai`）
 
 1. **知识库 RAG**：预置 **12 份**实验室规程/手册（`后端服务/业务核心/src/main/resources/kb-seed/*.md`），支持 `.md/.txt/.docx/.pdf` 上传解析、分段、命中测试、单文档启用/下线；真实模型回答引用来源与片段。本仓库未接 pgvector：向量存 `embedding_json`（LONGTEXT），本地余弦召回；未配置向量 Key 时使用关键词/降级检索。本机未配置 DashScope 向量 Key，真实 DeepSeek 问答已验证词项降级仍能召回《锂聚合物电池（LiPo）充放电与防爆存储规范》2 条并引用。
-2. **Skill SOP**：`后端服务/AI技能预设/` 3 份（`equipment-fault-triage.md`、`equipment-borrow-review.md`、`consumable-restock-audit.md`），运行时通过 `<available_skills>` + `activate_skill` 按需加载。
+2. **Skill SOP**：`AI技能预设/` 3 份（`equipment-fault-triage.md`、`equipment-borrow-review.md`、`consumable-restock-audit.md`），运行时通过 `<available_skills>` + `activate_skill` 按需加载。
 3. **Function Calling 工具**：6 个真实读写业务库的工具——`query_equipment_status`、`get_equipment_detail`、`query_consumable_inventory`、`create_maintenance_ticket`、`create_borrow_request`、`query_my_equipment_requests`——外加 `activate_skill`；每次调用写入审计日志，在“AI 能力平台 → 监控”可查调用量、成功率、Token、工具与知识库命中。
 4. **业务页面融合**：设备/借用/工单/耗材页内嵌“AI 运维助手”抽屉（`AiCopilotPanel`），按 `(businessType, businessId)` 绑定会话，SSE 流式回答、工具执行卡片、引用折叠、失败与未配置 Key 降级；通用会话在“AI 助手”菜单。
 5. **回答渲染**：AI 助手流式与历史消息统一经 `marked` 渲染、`DOMPurify` 净化，正确显示标题、强调、列表、代码、引用与表格；未闭合的代码块、加粗与表格在流式阶段先稳定再渲染，回答完成后不再出现 Markdown 原文。
@@ -247,20 +247,20 @@ npm run dev:portal
 
 ## 9. 关键目录与文档
 
-| 路径                                           | 说明                                                                       |
-| ---------------------------------------------- | -------------------------------------------------------------------------- |
-| `后端服务/启动入口/`                           | 若依启动模块与本轮 MySQL/H2 配置                                           |
-| `后端服务/业务核心/`                           | 原 OpenLIMS 业务（Controller/Service/JPA/Flyway `db/migration`/`kb-seed`） |
-| `后端服务/若依框架/`、`若依系统/`、`公共基础/` | 若依基础设施、系统域与通用工具                                             |
-| `后端服务/AI技能预设/`                         | 3 份 Skill SOP 原始 Markdown                                               |
-| `管理后台前端/`                                | 若依 Vue 3 管理端 + 迁入的 `views/openlims/**` 页面与 API 封装             |
-| `门户网站前端/src/`                            | 旧门户（公开页面、成员/任务/招新等未迁移模块）                             |
-| `数据库脚本/`                                  | 若依 MySQL 初始化脚本、`数据库脚本/升级脚本/` 增量脚本、H2 初始化脚本      |
-| `工程脚本/验收脚本/`                           | `from-zero.ps1`、`real-ai-smoke.mjs` 及从零验收说明                        |
-| `项目配置/openlims-private.example.yml`        | 私有配置模板；真实配置 `openlims-private.yml` 不入库                       |
-| `项目文档/模块导览与答辩分工.md`               | 按模块的入口、源码、数据表、演示路径与答辩分工                             |
-| `项目文档/若依迁移说明/README.md`              | 阶段一/二迁移实况、目录对照、验证记录与限制                                |
-| `项目文档/course-design-guide.md`              | 本指南                                                                     |
-| `DEVLOG.md`、根 `README.md`                    | 开发日志与快速开始                                                         |
+| 路径                                           | 说明                                                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `后端服务/启动入口/`                           | 若依启动模块与本轮 MySQL/H2 配置                                                                                         |
+| `后端服务/业务核心/`                           | 原 OpenLIMS 业务（Controller/Service/JPA/Flyway `db/migration`/`kb-seed`）                                               |
+| `后端服务/若依框架/`、`若依系统/`、`公共基础/` | 若依基础设施、系统域与通用工具                                                                                           |
+| `AI技能预设/`                                  | 3 份 Skill SOP 原始 Markdown（源码资源；运行时/自定义技能放 `运行数据/ai-skills/`）                                      |
+| `管理后台前端/`                                | 若依 Vue 3 管理端 + 迁入的 `views/openlims/**` 页面与 API 封装                                                           |
+| `门户网站前端/src/`                            | 旧门户（公开页面、成员/任务/招新等未迁移模块）                                                                           |
+| `数据库脚本/`                                  | 若依 MySQL 初始化脚本与 `数据库脚本/升级脚本/` 增量脚本；H2 初始化在 `后端服务/业务核心/src/main/resources/db/ruoyi-h2/` |
+| `工程脚本/验收脚本/`                           | `from-zero.ps1`、`real-ai-smoke.mjs` 及从零验收说明                                                                      |
+| `项目配置/openlims-private.example.yml`        | 私有配置模板；真实配置 `openlims-private.yml` 不入库                                                                     |
+| `项目文档/模块导览与答辩分工.md`               | 按模块的入口、源码、数据表、演示路径与答辩分工                                                                           |
+| `项目文档/若依迁移说明/README.md`              | 阶段一/二迁移实况、目录对照、验证记录与限制                                                                              |
+| `项目文档/course-design-guide.md`              | 本指南                                                                                                                   |
+| `DEVLOG.md`、根 `README.md`                    | 开发日志与快速开始                                                                                                       |
 
 > 最后提醒：这份指南里的“已验证”指 2026-12-25 至 2026-12-27 本机 MySQL 8 课程库与日志所示结果；更换机器/数据库/Key 后请按第 3 节重跑启动并至少复核 `/actuator/health`、若依登录与一条 AI 查询。
